@@ -677,6 +677,7 @@
                         <div class="modal-rating" id="modalRating"></div>
                         <div class="modal-synopsis" id="modalSynopsis"></div>
                         <div class="modal-actions">
+                            <button class="btn btn-primary" id="readBtn">📖 Read</button>
                             <button class="btn btn-primary btn-download" id="downloadBtn">⬇ Download Book</button>
                         </div>
                     </div>
@@ -752,6 +753,7 @@
     </div>
 
     <script src="scenery.js"></script>
+    <script src="reader.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
@@ -1007,6 +1009,7 @@
         const csvFile = document.getElementById('csvFile');
         const addBookForm = document.getElementById('addBookForm');
         const downloadBtn = document.getElementById('downloadBtn');
+        const readBtn = document.getElementById('readBtn');
         const deleteBookBtn = document.getElementById('deleteBookBtn');
         const updateCoverBtn = document.getElementById('updateCoverBtn');
         const updateCoverFile = document.getElementById('updateCoverFile');
@@ -1593,7 +1596,23 @@
             modalRatingEl.innerHTML = getStarsHTML(book.rating);
             modalSynopsisEl.innerHTML = formatSynopsisHTML(book.synopsis);
             downloadBtn.disabled = !book.driveLink;
+            updateReadButton(book);
         }
+
+        // Read is offered for EPUB files only.
+        function updateReadButton(book) {
+            const fileId = book.driveLink && extractFileId(book.driveLink);
+            readBtn.classList.remove('hidden');
+            readBtn.disabled = !fileId;
+            if (fileId) VaultReader.canRead(fileId).then(ok => {
+                if (selectedBook?.id === book.id) readBtn.classList.toggle('hidden', !ok);
+            });
+        }
+
+        readBtn.addEventListener('click', () => {
+            const fileId = selectedBook?.driveLink && extractFileId(selectedBook.driveLink);
+            if (fileId) VaultReader.open(fileId, selectedBook.title);
+        });
 
         async function openBookModal(book, direction = null) {
             selectedBook = book;
