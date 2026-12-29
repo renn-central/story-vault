@@ -169,9 +169,10 @@
         window.addEventListener('popstate', () => { if (!root.hidden) hide(); });
     }
 
-    let turning = false;
+    let turning = false, queued = null; // one tap made mid-turn is kept
     async function turn(direction) {
-        if (!rendition || turning || !els.message.hidden) return;
+        if (!rendition || !els.message.hidden) return;
+        if (turning) { queued = direction; return; }
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (!document.startViewTransition || still) return rendition[direction]();
 
@@ -196,6 +197,9 @@
         } finally {
             delete document.documentElement.dataset.turn;
             turning = false;
+            const next = queued;
+            queued = null;
+            if (next) turn(next);
         }
     }
 
