@@ -1162,15 +1162,27 @@
 
         // Covers live as image files in the repo (covers/<book id>.webp), so the
         // browser can load and cache them like any other image. Books added or
-        // re-covered after that export fall back to the copy in Firestore.
-        const COVERS_EXPORTED_AT = new Date('2026-12-29T17:19:06Z');
+        // re-covered since the last sync fall back to the copy in Firestore.
+        // .github/workflows/sync-covers.yml creates the files, and
+        // covers/index.json says which version of each cover has one.
+        let coverVersions = {};
         const missingCoverFiles = new Set();
 
+        async function loadCoverVersions() {
+            try {
+                const response = await fetch('covers/index.json', { cache: 'no-cache' });
+                return response.ok ? await response.json() : {};
+            } catch (e) {
+                return {}; // covers will come from Firestore instead
+            }
+        }
+
         function getCoverFileUrl(bookId) {
-            if (missingCoverFiles.has(bookId)) return null;
+            const version = coverVersions[bookId];
+            if (!version || missingCoverFiles.has(bookId)) return null;
             const changedAt = allBooks.find(b => b.id === bookId)?.coverUpdatedAt;
-            if (changedAt && (changedAt.toDate?.() ?? changedAt) > COVERS_EXPORTED_AT) return null;
-            return `covers/${encodeURIComponent(bookId)}.webp`;
+            if (changedAt && (changedAt.toDate?.() ?? changedAt) > version) return null;
+            return `covers/${encodeURIComponent(bookId)}.webp?v=${version}`;
         }
 
         // Returns something usable as an <img> src, or null if there's no cover.
@@ -1623,7 +1635,11 @@
         async function loadBooks() {
             showSkeletonGrid();
             try {
-                const snapshot = await db.collection('books').get();
+                const [snapshot, versions] = await Promise.all([
+                    db.collection('books').get(),
+                    loadCoverVersions()
+                ]);
+                coverVersions = versions;
                 allBooks = snapshot.docs.map(doc => ({
                     id: doc.id,
                     ...doc.data()
@@ -1989,15 +2005,17 @@
             try {
                 updateCoverBtn.disabled = true;
                 const dataUrl = await resizeImageToDataUrl(file);
+                // Same time on the cover and the book, so the next synced
+                // file is recognised as current.
+                const coverUpdatedAt = new Date();
 
                 await db.collection('covers').doc(selectedBook.id).set({
                     dataUrl,
-                    updatedAt: new Date()
+                    updatedAt: coverUpdatedAt
                 });
                 coverCache[selectedBook.id] = dataUrl;
                 setCachedCover(selectedBook.id, dataUrl);
 
-                const coverUpdatedAt = new Date();
                 await db.collection('books').doc(selectedBook.id).update({ coverUpdatedAt });
                 selectedBook.coverUpdatedAt = coverUpdatedAt;
 

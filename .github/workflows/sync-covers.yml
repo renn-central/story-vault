@@ -1,0 +1,52 @@
+# Turns covers saved from the site into WebP files in covers/.
+# To run it right away: Actions tab > Sync covers > Run workflow.
+name: Sync covers
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sync-covers.yml
+      - .github/scripts/sync_covers.py
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: sync-covers
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Install Pillow
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet Pillow==13.0.0
+      - name: Convert new and changed covers
+        id: convert
+        run: '"$RUNNER_TEMP/venv/bin/python" .github/scripts/sync_covers.py'
+      - name: Publish
+        # Still publish the good covers if one of them failed to convert.
+        if: ${{ !cancelled() && steps.convert.conclusion != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A covers
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update book covers"
+          git push
+          # Commits made by a workflow don't rebuild GitHub Pages on their own.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
