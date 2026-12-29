@@ -41,36 +41,16 @@
         .reader-track { height: 30px; }
     }
 
-    /* Page curl. The browser photographs the page before and after a turn; the top
-       photo is peeled away along a slanted fold, with the back of the leaf riding it. */
-    .reader-curl { display: none; position: absolute; top: 0; bottom: 0; left: 0; pointer-events: none; }
-    html[data-turn] { view-transition-name: none; }
-    html[data-turn] .reader-page { view-transition-name: leaf; }
-    html[data-turn] .reader-curl {
-        display: block; view-transition-name: curl;
-        width: calc(var(--fold-width) + var(--fold-slant));
-        clip-path: polygon(var(--fold-slant) 0, 100% 0, calc(100% - var(--fold-slant)) 100%, 0 100%);
-        background: linear-gradient(90deg, rgba(60, 35, 10, 0.05), #e3d1a8 35%, #fffaea 72%, #d8c293 92%, #a98f62);
-    }
-    html[data-turn]::view-transition-group(*) { animation-duration: 0.65s; }
-    html[data-turn]::view-transition-old(leaf), html[data-turn]::view-transition-new(leaf) { animation: none; mix-blend-mode: normal; opacity: 1; }
-    html[data-turn]::view-transition-old(curl) { display: none; }
-    html[data-turn]::view-transition-new(curl) { mix-blend-mode: normal; animation: curl-fade 0.65s linear both; }
-    html[data-turn]::view-transition-group(curl) { filter: drop-shadow(-10px 0 12px rgba(40, 20, 0, 0.35)); }
-    html[data-turn="next"]::view-transition-old(leaf) { z-index: 1; animation: curl-peel 0.65s ease-in-out both; }
-    html[data-turn="next"]::view-transition-group(curl) { animation: curl-ride 0.65s ease-in-out both; }
-    html[data-turn="prev"]::view-transition-new(leaf) { z-index: 1; animation: curl-peel 0.65s ease-in-out reverse both; }
-    html[data-turn="prev"]::view-transition-group(curl) { animation: curl-ride 0.65s ease-in-out reverse both; }
-    @keyframes curl-peel {
-        from { clip-path: polygon(0 0, calc(var(--leaf-width) + var(--fold-slant)) 0, var(--leaf-width) 100%, 0 100%); }
-        to { clip-path: polygon(0 0, 0 0, calc(0px - var(--fold-slant)) 100%, 0 100%); }
-    }
-    /* "translate" adds to the position the browser already gave the group. */
-    @keyframes curl-ride {
-        from { translate: calc(var(--leaf-width) - var(--fold-width)) 0; }
-        to { translate: calc(0px - var(--fold-width) - var(--fold-slant)) 0; }
-    }
-    @keyframes curl-fade { 0%, 100% { opacity: 0; } 12%, 85% { opacity: 1; } }`;
+    /* Page turns are drawn with copies of the page laid over the real one. */
+    .reader, .reader * { -webkit-tap-highlight-color: transparent; }
+    .reader-page, .reader-bar, .reader-foot { -webkit-user-select: none; user-select: none; }
+    .reader-touch { z-index: 3; outline: none; }
+    .reader-turn { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: 6px; pointer-events: none; }
+    .reader-turn > div { position: absolute; top: 0; bottom: 0; left: 0; }
+    .reader-sheet { width: 100%; overflow: hidden; background: #f6ead0; }
+    .reader-window { position: absolute; overflow: hidden; }
+    .reader-window iframe { position: absolute; border: 0; }
+`;
 
     const html = `
         <div class="reader-bar">
@@ -83,7 +63,6 @@
         <div class="reader-page">
             <div class="reader-stage"></div>
             <div class="reader-touch"></div>
-            <div class="reader-curl"></div>
             <div class="reader-message" role="status"></div>
         </div>
         <div class="reader-foot">
@@ -108,6 +87,22 @@
             el.onerror = () => { delete scripts[src]; el.remove(); reject(new Error('Could not load the reader')); };
             document.head.appendChild(el);
         });
+    }
+
+    // Carries a finger's position to the turn, which may still be getting ready.
+    function dragger(direction) {
+        let show = null, finish;
+        const drag = {
+            direction, at: 0,
+            done: new Promise(resolve => { finish = resolve; }),
+            move(dx, width) {
+                drag.at = Math.max(0, Math.min(1, (direction === 'next' ? -dx : dx) / (width * 0.85)));
+                show?.(drag.at);
+            },
+            follow(draw) { show = draw; draw(drag.at); },
+            end: keep => finish(keep)
+        };
+        return drag;
     }
 
     function build() {
@@ -142,16 +137,32 @@
         });
 
         // The book's own frame runs no scripts, so taps and swipes are caught on a layer above it.
-        let startX = null;
-        els.touch.addEventListener('pointerdown', e => { startX = e.clientX; });
-        els.touch.addEventListener('pointerup', e => {
-            if (startX === null) return;
-            const dx = e.clientX - startX;
-            startX = null;
-            if (Math.abs(dx) > 40) return turn(dx < 0 ? 'next' : 'prev');
-            const box = els.touch.getBoundingClientRect();
-            turn(e.clientX - box.left < box.width / 3 ? 'prev' : 'next');
+        let press = null;
+        els.touch.addEventListener('pointerdown', e => {
+            els.touch.setPointerCapture(e.pointerId);
+            press = { x: e.clientX, drag: null };
         });
+        els.touch.addEventListener('pointermove', e => {
+            if (!press) return;
+            const dx = e.clientX - press.x;
+            if (!press.drag) {
+                if (Math.abs(dx) < 12 || turning) return;
+                press.drag = dragger(dx < 0 ? 'next' : 'prev');
+                turn(press.drag.direction, press.drag);
+            }
+            press.drag.move(dx, els.touch.offsetWidth);
+        });
+        const release = (e, cancelled) => {
+            if (!press) return;
+            const { x, drag } = press;
+            press = null;
+            if (drag) return drag.end(!cancelled && drag.at > 0.15);
+            if (cancelled) return;
+            const box = els.touch.getBoundingClientRect();
+            turn(Math.abs(e.clientX - x) > 8 ? (e.clientX < x ? 'next' : 'prev') : e.clientX - box.left < box.width / 2 ? 'prev' : 'next');
+        };
+        els.touch.addEventListener('pointerup', e => release(e, false));
+        els.touch.addEventListener('pointercancel', e => release(e, true));
 
         // Capture phase, so the book popup underneath doesn't also react to these keys.
         window.addEventListener('keydown', e => {
@@ -163,40 +174,189 @@
             else if (e.key === 'ArrowRight' || e.key === 'PageDown') turn('next');
         }, true);
 
-        window.matchMedia('(orientation: landscape)').addEventListener('change', () => rendition?.spread('auto', spreadWidth()));
+        window.matchMedia('(orientation: landscape)').addEventListener('change', () => {
+            root.querySelectorAll('.reader-turn').forEach(el => el.remove());
+            rendition?.spread('auto', spreadWidth());
+        });
 
         // The phone's back button closes the book instead of leaving the library.
         window.addEventListener('popstate', () => { if (!root.hidden) hide(); });
     }
 
-    let turning = false, queued = null; // one tap made mid-turn is kept
-    async function turn(direction) {
-        if (!rendition || !els.message.hidden) return;
-        if (turning) { queued = direction; return; }
-        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!document.startViewTransition || still) return rendition[direction]();
+    const FRAME = () => new Promise(resolve => requestAnimationFrame(resolve));
 
-        turning = true;
-        const view = rendition;
+    // A still copy of the pages on screen. The copy's frame runs no scripts either.
+    async function copyPage() {
         const page = els.stage.parentElement;
-        const width = page.offsetWidth;
-        const style = document.documentElement.style;
-        style.setProperty('--leaf-width', `${width}px`);
-        style.setProperty('--fold-width', `${Math.round(width * (width < 640 ? 0.22 : 0.14))}px`);
-        style.setProperty('--fold-slant', `${Math.round(width * 0.12)}px`);
-        document.documentElement.dataset.turn = direction;
+        const origin = page.getBoundingClientRect();
+        const edge = { left: origin.left + page.clientLeft, top: origin.top + page.clientTop };
+        const window_ = els.stage.querySelector('.epub-container').getBoundingClientRect();
+        const sheet = document.createElement('div');
+        sheet.className = 'reader-sheet';
+        const clip = document.createElement('div');
+        clip.className = 'reader-window';
+        Object.assign(clip.style, { left: `${window_.left - edge.left}px`, top: `${window_.top - edge.top}px`, width: `${window_.width}px`, height: `${window_.height}px` });
+        sheet.appendChild(clip);
+
+        const loads = [];
+        els.stage.querySelectorAll('iframe').forEach(source => {
+            const box = source.getBoundingClientRect();
+            const copy = document.createElement('iframe');
+            copy.setAttribute('sandbox', 'allow-same-origin');
+            copy.setAttribute('aria-hidden', 'true');
+            copy.tabIndex = -1;
+            Object.assign(copy.style, { left: `${box.left - window_.left}px`, top: `${box.top - window_.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+            const from = source.contentDocument;
+            copy.srcdoc = '<!DOCTYPE html>';
+            loads.push(new Promise(resolve => {
+                copy.onload = () => {
+                    const doc = copy.contentDocument;
+                    doc.replaceChild(doc.importNode(from.documentElement, true), doc.documentElement);
+                    // Some of the reader's styles exist only in memory, so write every rule out.
+                    const rules = [...from.styleSheets].map(sheet => {
+                        try { return [...sheet.cssRules].map(rule => rule.cssText).join('\n'); } catch { return ''; }
+                    }).join('\n');
+                    doc.querySelectorAll('style, link[rel="stylesheet"], script').forEach(el => el.remove());
+                    const style = doc.createElement('style');
+                    style.textContent = rules;
+                    doc.documentElement.appendChild(style);
+                    Promise.all([...doc.images].map(img => img.decode().catch(() => {}))).then(resolve);
+                };
+            }));
+            clip.appendChild(copy);
+        });
+        return { sheet, ready: () => Promise.race([Promise.all(loads), new Promise(resolve => setTimeout(resolve, 600))]) };
+    }
+
+    const place = () => {
+        const view = els.stage.querySelector('iframe');
+        return `${view?.contentDocument?.body?.textContent.length}:${Math.round(view?.getBoundingClientRect().left)}`;
+    };
+
+    // One turn: the old pages lie on top of the new ones and are folded away.
+    let turning = null, queued = null; // one tap made mid-turn is kept
+
+    async function beginTurn(direction) {
+        const view = rendition;
+        const layer = document.createElement('div');
+        layer.className = 'reader-turn';
+        const old = await copyPage();
+        layer.appendChild(old.sheet);
+        els.stage.parentElement.appendChild(layer);
+        await old.ready();
+        const before = place();
+        await view[direction]();
+        await FRAME();
+        if (view !== rendition || place() === before) { layer.remove(); return null; } // first or last page
+
+        const two = view.manager.layout.divisor > 1;
+        const flap = document.createElement('div');
+        const edge = document.createElement('div');
+        edge.appendChild(document.createElement('div'));
+        edge.style.cssText = 'width: 100%; filter: blur(5px)';
+        edge.firstChild.style.cssText = 'width: 100%; height: 100%';
+        const shade = document.createElement('div');
+        flap.style.width = '100%';
+        if (two) {
+            const next = await copyPage(); // the back of the leaf is the new facing page
+            flap.appendChild(next.sheet);
+            next.sheet.style.cssText = 'position: absolute; inset: 0';
+            layer.append(flap);
+            await next.ready();
+        } else {
+            layer.append(flap);
+        }
+        layer.append(shade, edge);
+        const turn = { direction, view, layer, old: old.sheet, flap, shade, edge, two, at: 0 };
+        draw(turn, 0);
+        return turn;
+    }
+
+    // at: 0 = not turned yet, 1 = fully turned.
+    function draw(turn, at) {
+        turn.at = at;
+        const width = turn.layer.offsetWidth;
+        const back = turn.direction === 'prev';
+        const lift = Math.sin(Math.PI * at);
+        const slant = width * 0.1 * lift;
+        // Everything is worked out for a page going right-to-left, then mirrored for "previous".
+        const x = px => back ? width - px : px;
+        const shape = (topLeft, topRight, bottomRight, bottomLeft) =>
+            `polygon(${x(topLeft)}px 0, ${x(topRight)}px 0, ${x(bottomRight)}px 100%, ${x(bottomLeft)}px 100%)`;
+        // The fold ends on the spine with two pages, and at the far edge with one.
+        const fold = turn.two ? width - at * width / 2 : width - at * (width + slant);
+        const top = fold + slant / 2, bottom = fold - slant / 2;
+
+        turn.old.style.clipPath = shape(0, top, bottom, 0);
+        if (turn.two) {
+            const shift = 2 * fold - width;
+            turn.flap.style.transform = `translateX(${back ? -shift : shift}px)`;
+            turn.flap.style.clipPath = shape(0, top - shift, bottom - shift, 0);
+        } else {
+            const size = Math.min(width - fold, width * 0.2);
+            turn.flap.style.clipPath = shape(top - size, top, bottom, bottom - size * 1.15);
+            turn.flap.style.background = `linear-gradient(${back ? 270 : 90}deg, #d9c495 ${fold - size}px, #fffaea ${fold - size * 0.25}px, #b89e70 ${fold}px)`;
+        }
+
+        // Soft shadows: beside the free edge of the leaf, and along the fold.
+        const free = turn.two ? 2 * fold - width : fold - Math.min(width - fold, width * 0.2);
+        const soft = width * 0.05 * lift;
+        const side = back ? 270 : 90;
+        // With two pages the free edge of the leaf stays upright; a single page curls on a slant.
+        const lean = turn.two ? 0 : slant;
+        const band = turn.edge.firstChild.style;
+        band.background = `linear-gradient(${side}deg, transparent ${free - soft - lean}px, rgba(40, 20, 0, ${0.3 * lift}) ${free}px)`;
+        band.clipPath = shape(free - soft, free, free - lean, free - lean - soft);
+        Object.assign(turn.shade.style, { width: '100%', background: `linear-gradient(${side}deg, transparent ${fold - width * 0.09}px, rgba(70, 40, 5, ${0.3 * lift}) ${fold}px, transparent ${fold}px)`, clipPath: shape(0, top, bottom, 0) });
+    }
+
+    function settle(turn, to) {
+        const from = turn.at;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const time = still ? 0 : 520 * Math.max(0.35, Math.abs(to - from));
+        const ease = t => t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+        return new Promise(resolve => {
+            let start;
+            const step = now => {
+                start ??= now;
+                const t = time ? Math.min(1, (now - start) / time) : 1;
+                draw(turn, from + (to - from) * ease(t));
+                if (t < 1 && turn.layer.isConnected) requestAnimationFrame(step);
+                else resolve();
+            };
+            requestAnimationFrame(step);
+        });
+    }
+
+    async function finishTurn(turn, keep) {
+        await settle(turn, keep ? 1 : 0);
+        if (!keep && turn.view === rendition) {
+            await turn.view[turn.direction === 'next' ? 'prev' : 'next']();
+            await FRAME();
+        }
+        turn.layer.remove();
+    }
+
+    // drag, when given, settles to true (finish the turn) or false (let the page fall back).
+    async function turn(direction, drag) {
+        if (!rendition || !els.message.hidden) return;
+        if (turning) { if (!drag) queued = direction; return; }
+        turning = direction;
         try {
-            // The manager moves the page at once; rendition.next() waits for a frame,
-            // and no frames are drawn while the browser is holding the old picture.
-            await document.startViewTransition(async () => {
-                await view.manager[direction]();
-                view.reportLocation();
-            }).finished;
+            const active = await beginTurn(direction);
+            if (active) {
+                if (drag) {
+                    drag.follow(at => draw(active, at));
+                    await finishTurn(active, await drag.done);
+                } else {
+                    await finishTurn(active, true);
+                }
+            }
         } catch (err) {
             console.error(err);
+            els.stage.parentElement.querySelectorAll('.reader-turn').forEach(el => el.remove());
         } finally {
-            delete document.documentElement.dataset.turn;
-            turning = false;
+            turning = null;
             const next = queued;
             queued = null;
             if (next) turn(next);
@@ -321,6 +481,8 @@
     function dispose() {
         session++;
         abort?.abort();
+        queued = null;
+        els?.stage.parentElement.querySelectorAll('.reader-turn').forEach(el => el.remove());
         try { book?.destroy(); } catch { /* half-opened book */ }
         book = rendition = null;
         if (els) els.stage.innerHTML = '';
