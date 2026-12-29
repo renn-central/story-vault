@@ -31,7 +31,46 @@
     @media (max-width: 639px) {
         .reader-page { width: calc(100% - 16px); margin: 8px auto; padding: 16px 14px; box-shadow: 0 0 0 4px #4a2d17; }
         .reader-title { font-size: 1rem; }
-    }`;
+    }
+    /* A phone on its side: slimmer bars, so the pages get the height. */
+    @media (orientation: landscape) and (max-height: 500px) {
+        .reader-bar { padding: 3px 10px; }
+        .reader .reader-bar button, .reader .reader-bar select, .reader .reader-foot button { height: 30px; }
+        .reader-page { width: calc(100% - 16px); margin: 5px auto; padding: 10px 16px; box-shadow: 0 0 0 3px #4a2d17; }
+        .reader-foot { padding: 0 12px 3px; }
+        .reader-track { height: 30px; }
+    }
+
+    /* Page curl. The browser photographs the page before and after a turn; the top
+       photo is peeled away along a slanted fold, with the back of the leaf riding it. */
+    .reader-curl { display: none; position: absolute; top: 0; bottom: 0; left: 0; pointer-events: none; }
+    html[data-turn] { view-transition-name: none; }
+    html[data-turn] .reader-page { view-transition-name: leaf; }
+    html[data-turn] .reader-curl {
+        display: block; view-transition-name: curl;
+        width: calc(var(--fold-width) + var(--fold-slant));
+        clip-path: polygon(var(--fold-slant) 0, 100% 0, calc(100% - var(--fold-slant)) 100%, 0 100%);
+        background: linear-gradient(90deg, rgba(60, 35, 10, 0.05), #e3d1a8 35%, #fffaea 72%, #d8c293 92%, #a98f62);
+    }
+    html[data-turn]::view-transition-group(*) { animation-duration: 0.65s; }
+    html[data-turn]::view-transition-old(leaf), html[data-turn]::view-transition-new(leaf) { animation: none; mix-blend-mode: normal; opacity: 1; }
+    html[data-turn]::view-transition-old(curl) { display: none; }
+    html[data-turn]::view-transition-new(curl) { mix-blend-mode: normal; animation: curl-fade 0.65s linear both; }
+    html[data-turn]::view-transition-group(curl) { filter: drop-shadow(-10px 0 12px rgba(40, 20, 0, 0.35)); }
+    html[data-turn="next"]::view-transition-old(leaf) { z-index: 1; animation: curl-peel 0.65s ease-in-out both; }
+    html[data-turn="next"]::view-transition-group(curl) { animation: curl-ride 0.65s ease-in-out both; }
+    html[data-turn="prev"]::view-transition-new(leaf) { z-index: 1; animation: curl-peel 0.65s ease-in-out reverse both; }
+    html[data-turn="prev"]::view-transition-group(curl) { animation: curl-ride 0.65s ease-in-out reverse both; }
+    @keyframes curl-peel {
+        from { clip-path: polygon(0 0, calc(var(--leaf-width) + var(--fold-slant)) 0, var(--leaf-width) 100%, 0 100%); }
+        to { clip-path: polygon(0 0, 0 0, calc(0px - var(--fold-slant)) 100%, 0 100%); }
+    }
+    /* "translate" adds to the position the browser already gave the group. */
+    @keyframes curl-ride {
+        from { translate: calc(var(--leaf-width) - var(--fold-width)) 0; }
+        to { translate: calc(0px - var(--fold-width) - var(--fold-slant)) 0; }
+    }
+    @keyframes curl-fade { 0%, 100% { opacity: 0; } 12%, 85% { opacity: 1; } }`;
 
     const html = `
         <div class="reader-bar">
@@ -44,6 +83,7 @@
         <div class="reader-page">
             <div class="reader-stage"></div>
             <div class="reader-touch"></div>
+            <div class="reader-curl"></div>
             <div class="reader-message" role="status"></div>
         </div>
         <div class="reader-foot">
@@ -123,13 +163,44 @@
             else if (e.key === 'ArrowRight' || e.key === 'PageDown') turn('next');
         }, true);
 
+        window.matchMedia('(orientation: landscape)').addEventListener('change', () => rendition?.spread('auto', spreadWidth()));
+
         // The phone's back button closes the book instead of leaving the library.
         window.addEventListener('popstate', () => { if (!root.hidden) hide(); });
     }
 
-    function turn(direction) {
-        if (rendition) rendition[direction]();
+    let turning = false;
+    async function turn(direction) {
+        if (!rendition || turning || !els.message.hidden) return;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!document.startViewTransition || still) return rendition[direction]();
+
+        turning = true;
+        const view = rendition;
+        const page = els.stage.parentElement;
+        const width = page.offsetWidth;
+        const style = document.documentElement.style;
+        style.setProperty('--leaf-width', `${width}px`);
+        style.setProperty('--fold-width', `${Math.round(width * (width < 640 ? 0.22 : 0.14))}px`);
+        style.setProperty('--fold-slant', `${Math.round(width * 0.12)}px`);
+        document.documentElement.dataset.turn = direction;
+        try {
+            // The manager moves the page at once; rendition.next() waits for a frame,
+            // and no frames are drawn while the browser is holding the old picture.
+            await document.startViewTransition(async () => {
+                await view.manager[direction]();
+                view.reportLocation();
+            }).finished;
+        } catch (err) {
+            console.error(err);
+        } finally {
+            delete document.documentElement.dataset.turn;
+            turning = false;
+        }
     }
+
+    // Two pages side by side on wide screens, including a phone held sideways.
+    const spreadWidth = () => window.matchMedia('(orientation: landscape)').matches ? 560 : 850;
 
     function applyTextSize() {
         rendition.themes.fontSize(`${textSize}%`);
@@ -204,7 +275,7 @@
             book = opened;
             await opened.open(data, 'binary');
             if (mine !== session) return;
-            rendition = opened.renderTo(els.stage, { width: '100%', height: '100%', spread: 'auto', minSpreadWidth: 850 });
+            rendition = opened.renderTo(els.stage, { width: '100%', height: '100%', spread: 'auto', minSpreadWidth: spreadWidth() });
             rendition.themes.default({
                 'html, body': { background: 'transparent !important', color: '#3b2a14 !important' },
                 'p, li, div, span, h1, h2, h3, h4, h5, h6, blockquote': { color: '#3b2a14 !important' },
