@@ -1050,7 +1050,6 @@
 
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore-compat.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
     <script>
         const firebaseConfig = {
@@ -1161,8 +1160,25 @@
             }
         }
 
-        async function getCoverDataUrl(bookId) {
+        // Covers live as image files in the repo (covers/<book id>.webp), so the
+        // browser can load and cache them like any other image. Books added or
+        // re-covered after that export fall back to the copy in Firestore.
+        const COVERS_EXPORTED_AT = new Date('2026-12-29T17:19:06Z');
+        const missingCoverFiles = new Set();
+
+        function getCoverFileUrl(bookId) {
+            if (missingCoverFiles.has(bookId)) return null;
+            const changedAt = allBooks.find(b => b.id === bookId)?.coverUpdatedAt;
+            if (changedAt && (changedAt.toDate?.() ?? changedAt) > COVERS_EXPORTED_AT) return null;
+            return `covers/${encodeURIComponent(bookId)}.webp`;
+        }
+
+        // Returns something usable as an <img> src, or null if there's no cover.
+        async function getCoverSrc(bookId) {
             if (coverCache[bookId] !== undefined) return coverCache[bookId];
+
+            const fileUrl = getCoverFileUrl(bookId);
+            if (fileUrl) return fileUrl;
 
             const cached = await getCachedCover(bookId);
             if (cached !== null) {
@@ -1201,6 +1217,20 @@
             img.className = 'cover-img';
             img.alt = alt || '';
 
+            // No image file for this book: remember that and try Firestore.
+            const bookId = container.dataset.bookId;
+            const onError = async () => {
+                if (!dataUrl.startsWith('covers/')) return renderCover(container, null, alt);
+                missingCoverFiles.add(bookId);
+                delete coverCache[bookId];
+                const fallback = await getCoverSrc(bookId).catch(() => null);
+                // Skip if the container now shows something else.
+                if (img.isConnected && container.dataset.bookId === bookId) {
+                    renderCover(container, fallback, alt);
+                }
+            };
+            img.onerror = onError;
+
             if (!animate) {
                 container.replaceChildren(img);
                 img.classList.add('loaded');
@@ -1211,11 +1241,12 @@
             const skel = skeleton || Object.assign(document.createElement('div'), { className: 'skeleton' });
             container.replaceChildren(skel, img);
             const reveal = () => {
+                // Once a file has loaded, later re-renders can skip the fade.
+                if (dataUrl.startsWith('covers/')) coverCache[bookId] ??= dataUrl;
                 requestAnimationFrame(() => img.classList.add('loaded'));
                 setTimeout(() => skel.remove(), 550);
             };
             img.onload = reveal;
-            img.onerror = () => renderCover(container, null, alt);
             img.src = dataUrl;
         }
 
@@ -1228,7 +1259,7 @@
                 const container = entry.target;
                 coverObserver.unobserve(container);
 
-                const dataUrl = await getCoverDataUrl(container.dataset.bookId).catch(() => null);
+                const dataUrl = await getCoverSrc(container.dataset.bookId).catch(() => null);
                 if (!container.isConnected) return; // card was re-rendered meanwhile
                 renderCover(container, dataUrl, container.dataset.alt);
             });
@@ -1365,8 +1396,26 @@
         // Exports the whole library (not just what's currently filtered) to
         // a downloadable .xlsx file, in reading order (series grouped
         // together), so it doubles as a portable backup of your data.
-        exportExcelBtn.addEventListener('click', () => {
+        // The Excel library is large and only needed here, so load it on first use.
+        let xlsxPromise = null;
+        function loadXlsx() {
+            xlsxPromise ??= new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+                script.onload = resolve;
+                script.onerror = () => {
+                    script.remove();
+                    xlsxPromise = null;
+                    reject(new Error('Could not load the Excel library. Check your connection.'));
+                };
+                document.head.appendChild(script);
+            });
+            return xlsxPromise;
+        }
+
+        exportExcelBtn.addEventListener('click', async () => {
             try {
+                await loadXlsx();
                 const rows = sortBySeries(allBooks).map(book => ({
                     'Book Title': book.title || '',
                     'Author': book.author || '',
@@ -1778,15 +1827,16 @@
                 modalBody.classList.add(direction === 'next' ? 'swap-next' : 'swap-prev');
             }
 
+            modalCover.dataset.bookId = book.id;
             modalCover.innerHTML = '<div class="skeleton"></div>';
             bookModal.classList.add('active');
 
-            const coverPromise = getCoverDataUrl(book.id).catch(() => null);
+            const coverPromise = getCoverSrc(book.id).catch(() => null);
 
             // Warm the neighbouring covers so flipping through feels instant.
             const i = getModalIndex();
             [filteredBooks[i - 1], filteredBooks[i + 1]].forEach(b => {
-                if (b) getCoverDataUrl(b.id).catch(() => {});
+                if (b) getCoverSrc(b.id).then(src => { if (src) new Image().src = src; }).catch(() => {});
             });
 
             const dataUrl = await coverPromise;
@@ -1946,6 +1996,10 @@
                 });
                 coverCache[selectedBook.id] = dataUrl;
                 setCachedCover(selectedBook.id, dataUrl);
+
+                const coverUpdatedAt = new Date();
+                await db.collection('books').doc(selectedBook.id).update({ coverUpdatedAt });
+                selectedBook.coverUpdatedAt = coverUpdatedAt;
 
                 showToast('Cover updated!', 'success');
                 updateCoverFile.value = '';
