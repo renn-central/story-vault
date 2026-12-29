@@ -737,8 +737,8 @@
             <div class="modal-body">
                 <form id="editLoginForm">
                     <div class="form-group">
-                        <label for="editLoginEmail">Email</label>
-                        <input type="email" id="editLoginEmail" autocomplete="username" required>
+                        <label for="editLoginName">Username</label>
+                        <input type="text" id="editLoginName" autocomplete="username" autocapitalize="none" spellcheck="false" required>
                     </div>
                     <div class="form-group">
                         <label>Password</label>
@@ -1019,7 +1019,7 @@
 
         const editLoginModal = document.getElementById('editLoginModal');
         const editLoginForm = document.getElementById('editLoginForm');
-        const editLoginEmail = document.getElementById('editLoginEmail');
+        const editLoginName = document.getElementById('editLoginName');
         const editLoginPassword = document.getElementById('editLoginPassword');
         const editLoginError = document.getElementById('editLoginError');
         const editLoginClose = document.getElementById('editLoginClose');
@@ -1028,6 +1028,9 @@
         // library is the Firestore security rules, which let just the owner's
         // account write.
         const signOutBtn = document.getElementById('signOutBtn');
+        // Firebase accounts are email addresses, so a typed username gets this
+        // made-up ending. No mail can be sent to it.
+        const USERNAME_DOMAIN = 'storyvault.example.com';
 
         menuBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1052,7 +1055,7 @@
                 editLoginError.style.display = 'none';
                 editLoginForm.reset();
                 editLoginModal.classList.add('active');
-                editLoginEmail.focus();
+                editLoginName.focus();
             }
         });
 
@@ -1081,7 +1084,9 @@
             submitBtn.disabled = true;
             editLoginError.style.display = 'none';
             try {
-                await auth.signInWithEmailAndPassword(editLoginEmail.value.trim(), editLoginPassword.value);
+                const name = editLoginName.value.trim();
+                const email = name.includes('@') ? name : `${name}@${USERNAME_DOMAIN}`;
+                await auth.signInWithEmailAndPassword(email, editLoginPassword.value);
                 editLoginPassword.value = '';
                 // Stay in browsing if the form was closed while signing in.
                 if (editLoginModal.classList.contains('active')) {
@@ -1096,7 +1101,7 @@
                     'auth/user-not-found',
                     'auth/wrong-password'
                 ].includes(error.code);
-                showLoginError(wrongDetails ? 'Incorrect email or password.' : `Could not sign in: ${error.message}`);
+                showLoginError(wrongDetails ? 'Incorrect username or password.' : `Could not sign in: ${error.message}`);
                 editLoginPassword.value = '';
                 editLoginPassword.focus();
             } finally {
