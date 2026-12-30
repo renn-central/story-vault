@@ -431,8 +431,9 @@
 
     // An EPUB lists its contents, and epub.js only loads pictures that are on the
     // list. Some books leave theirs off, so add them; complete books are left as they are.
-    async function listPictures(data) {
+    async function repair(data) {
         const zip = await JSZip.loadAsync(data);
+        const relabelled = await labelChapters(zip);
         const container = await zip.file('META-INF/container.xml').async('string');
         const path = decodeURIComponent(container.match(/full-path\s*=\s*["']([^"']+)["']/)[1]);
         const contents = await zip.file(path).async('string');
@@ -446,7 +447,7 @@
             .map(file => ({ name: file.name, type: types[file.name.split('.').pop().toLowerCase()] }))
             .filter(file => file.type);
         const end = contents.match(/<\/([\w-]+:)?manifest\s*>/);
-        if (!missing.length || !end) return data;
+        if (!end || (!missing.length && !relabelled)) return data;
         const items = missing.map(({ name, type }, i) => {
             const parts = name.split('/');
             let shared = 0;
@@ -456,6 +457,29 @@
         }).join('');
         zip.file(path, contents.slice(0, end.index) + items + contents.slice(end.index));
         return zip.generateAsync({ type: 'arraybuffer' });
+    }
+
+    // epub.js gives up on a whole contents list (and with it the progress and saved
+    // spot) if one entry has no label, so give such entries one.
+    async function labelChapters(zip) {
+        let changed = false;
+        for (const file of zip.file(/\.ncx$/i)) {
+            const ncx = new DOMParser().parseFromString(await file.async('string'), 'application/xml');
+            const bare = [...ncx.getElementsByTagNameNS('*', 'navPoint')]
+                .filter(point => ![...point.children].some(child => child.localName === 'navLabel'));
+            bare.forEach(point => {
+                const label = ncx.createElementNS(point.namespaceURI, 'navLabel');
+                const text = ncx.createElementNS(point.namespaceURI, 'text');
+                text.textContent = 'Untitled';
+                label.appendChild(text);
+                point.prepend(label);
+            });
+            if (bare.length) {
+                zip.file(file.name, new XMLSerializer().serializeToString(ncx));
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     // source is a Drive file id, or the bytes of an .epub file.
@@ -484,7 +508,7 @@
             let data = typeof source === 'string' ? await download(source, abort.signal) : source;
             if (mine !== session) return;
             els.message.textContent = 'Opening…';
-            data = await listPictures(data).catch(() => data); // if this fails, open the book as it is
+            data = await repair(data).catch(() => data); // if this fails, open the book as it is
             if (mine !== session) return;
 
             const opened = ePub();
