@@ -322,7 +322,7 @@
     function settle(turn, to) {
         const from = turn.at;
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const time = still ? 0 : 520 * Math.max(0.35, Math.abs(to - from));
+        const time = still ? 0 : 660 * Math.max(0.35, Math.abs(to - from));
         const ease = t => t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
         return new Promise(resolve => {
             let start;
