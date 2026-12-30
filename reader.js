@@ -429,6 +429,35 @@
         return new Blob(parts).arrayBuffer();
     }
 
+    // An EPUB lists its contents, and epub.js only loads pictures that are on the
+    // list. Some books leave theirs off, so add them; complete books are left as they are.
+    async function listPictures(data) {
+        const zip = await JSZip.loadAsync(data);
+        const container = await zip.file('META-INF/container.xml').async('string');
+        const path = decodeURIComponent(container.match(/full-path\s*=\s*["']([^"']+)["']/)[1]);
+        const contents = await zip.file(path).async('string');
+        const manifest = new DOMParser().parseFromString(contents, 'application/xml');
+        const base = new URL(path.split('/').map(encodeURIComponent).join('/'), 'file:///');
+        const listed = new Set([...manifest.getElementsByTagNameNS('*', 'item')]
+            .map(item => decodeURIComponent(new URL(item.getAttribute('href'), base).pathname.slice(1))));
+        const folder = path.split('/').slice(0, -1);
+        const types = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', webp: 'webp', svg: 'svg+xml' };
+        const missing = Object.values(zip.files).filter(file => !file.dir && !listed.has(file.name))
+            .map(file => ({ name: file.name, type: types[file.name.split('.').pop().toLowerCase()] }))
+            .filter(file => file.type);
+        const end = contents.match(/<\/([\w-]+:)?manifest\s*>/);
+        if (!missing.length || !end) return data;
+        const items = missing.map(({ name, type }, i) => {
+            const parts = name.split('/');
+            let shared = 0;
+            while (shared < folder.length && folder[shared] === parts[shared]) shared++;
+            const href = '../'.repeat(folder.length - shared) + parts.slice(shared).map(encodeURIComponent).join('/');
+            return `<${end[1] || ''}item id="vault-picture-${i}" href="${href}" media-type="image/${type}"/>`;
+        }).join('');
+        zip.file(path, contents.slice(0, end.index) + items + contents.slice(end.index));
+        return zip.generateAsync({ type: 'arraybuffer' });
+    }
+
     // source is a Drive file id, or the bytes of an .epub file.
     async function open(source, title, id = source) {
         if (!root) build();
@@ -452,9 +481,11 @@
         try {
             if (!window.JSZip) await loadScript('vendor/jszip.min.js');
             if (!window.ePub) await loadScript('vendor/epub.min.js');
-            const data = typeof source === 'string' ? await download(source, abort.signal) : source;
+            let data = typeof source === 'string' ? await download(source, abort.signal) : source;
             if (mine !== session) return;
             els.message.textContent = 'Opening…';
+            data = await listPictures(data).catch(() => data); // if this fails, open the book as it is
+            if (mine !== session) return;
 
             const opened = ePub();
             book = opened;
