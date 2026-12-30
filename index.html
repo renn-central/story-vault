@@ -551,8 +551,32 @@
             .cover-img, .book-card::before, .book-cover-container { transition: none; }
         }
     </style>
+    <link rel="stylesheet" href="door.css">
 </head>
 <body>
+    <!-- The front door: shown until someone signs in -->
+    <div id="gate" class="checking">
+        <div id="scene">
+          <div class="hole arch"></div>
+          <div class="light arch"></div>
+          <div class="doors"><div class="leaf l"></div><div class="leaf r"></div></div>
+          <svg class="stone" viewBox="0 0 440 700" preserveAspectRatio="none"></svg>
+          <div class="sign"><b>Welcome</b><span>to the Story Vault</span></div>
+          <form id="doorForm">
+            <label for="doorName">Username</label><input type="text" id="doorName" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            <label for="doorPassword">Password</label><input type="password" id="doorPassword" placeholder="Password" autocomplete="current-password" required>
+            <button>Sign in</button>
+            <div id="msg" role="alert"></div>
+          </form>
+          <div class="wait" role="alert"></div>
+          <svg class="growth l" viewBox="0 0 160 260"></svg>
+          <svg class="growth r" viewBox="0 0 160 260"></svg>
+        </div>
+        <svg class="lamp l" viewBox="0 0 150 330"></svg>
+        <svg class="lamp r" viewBox="0 0 150 330"></svg>
+    </div>
+    <script src="door.js"></script>
+
     <header>
         <h1 class="sr-only">Story Vault</h1>
         <div id="hero" class="hero"></div>
@@ -584,8 +608,8 @@
             <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
             <div class="menu-dropdown hidden" id="menuDropdown">
                 <button class="menu-option active" id="browsingModeBtn">📖 Browsing Mode</button>
-                <button class="menu-option" id="editingModeBtn">✎ Editing Mode</button>
-                <button class="menu-option hidden" id="signOutBtn">⎋ Sign Out</button>
+                <button class="menu-option hidden" id="editingModeBtn">✎ Editing Mode</button>
+                <button class="menu-option" id="signOutBtn">⎋ Sign Out</button>
             </div>
         </div>
     </div>
@@ -728,30 +752,6 @@
         </div>
     </div>
 
-    <!-- Editing Mode Login -->
-    <div id="editLoginModal" class="modal">
-        <div class="modal-content" style="max-width: 380px;">
-            <div class="modal-header">
-                <h2 style="margin: 0; font-size: 1.5rem;">🔒 Editing Mode Login</h2>
-                <button class="modal-close" id="editLoginClose">&times;</button>
-            </div>
-            <div class="modal-body">
-                <form id="editLoginForm">
-                    <div class="form-group">
-                        <label for="editLoginName">Username</label>
-                        <input type="text" id="editLoginName" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" id="editLoginPassword" autocomplete="current-password" required>
-                    </div>
-                    <div id="editLoginError" style="color: #ff6b6b; font-size: 0.85rem; margin-bottom: 0.8rem; display: none;"></div>
-                    <button type="submit" class="btn btn-primary" style="width: 100%;">Sign In</button>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <script src="scenery.js"></script>
     <script src="reader.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
@@ -770,7 +770,6 @@
 
         firebase.initializeApp(firebaseConfig);
         const db = firebase.firestore();
-        // Only editing needs sign-in, so browsing still works if this fails to load.
         const auth = firebase.auth ? firebase.auth() : null;
 
         // Resizes/compresses an image file down to a small JPEG data URL,
@@ -1020,17 +1019,13 @@
         const saveDetailsBtn = document.getElementById('saveDetailsBtn');
         const cancelEditDetailsBtn = document.getElementById('cancelEditDetailsBtn');
 
-        const editLoginModal = document.getElementById('editLoginModal');
-        const editLoginForm = document.getElementById('editLoginForm');
-        const editLoginName = document.getElementById('editLoginName');
-        const editLoginPassword = document.getElementById('editLoginPassword');
-        const editLoginError = document.getElementById('editLoginError');
-        const editLoginClose = document.getElementById('editLoginClose');
-
-        // Signing in only shows the editing tools. What actually protects the
-        // library is the Firestore security rules, which let just the owner's
-        // account write.
+        // The door and the editing tools are only the page's manners. What
+        // actually protects the library is the Firestore security rules: they
+        // say who may read the book list, and let just the owner write.
         const signOutBtn = document.getElementById('signOutBtn');
+        const doorForm = document.getElementById('doorForm');
+        const doorName = document.getElementById('doorName');
+        const doorPassword = document.getElementById('doorPassword');
         // Firebase accounts are email addresses, so a typed username gets this
         // made-up ending. No mail can be sent to it.
         const USERNAME_DOMAIN = 'storyvault.example.com';
@@ -1052,51 +1047,24 @@
         });
         editingModeBtn.addEventListener('click', () => {
             menuDropdown.classList.add('hidden');
-            if (auth?.currentUser) {
-                switchMode('editing');
-            } else {
-                editLoginError.style.display = 'none';
-                editLoginForm.reset();
-                editLoginModal.classList.add('active');
-                editLoginName.focus();
-            }
+            if (isOwner) switchMode('editing');
         });
 
-        function closeEditLoginModal() {
-            editLoginModal.classList.remove('active');
-        }
+        let isOwner = false;
+        let signingIn = false;   // the door swings open only after a typed sign-in
+        let doorMessage = '';
 
-        editLoginClose.addEventListener('click', closeEditLoginModal);
-        editLoginModal.addEventListener('click', (e) => {
-            if (e.target === editLoginModal) closeEditLoginModal();
-        });
-
-        function showLoginError(message) {
-            editLoginError.textContent = message;
-            editLoginError.style.display = 'block';
-        }
-
-        editLoginForm.addEventListener('submit', async (e) => {
+        doorForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            if (!auth) {
-                showLoginError('Sign-in did not load. Refresh the page and try again.');
-                return;
-            }
-
-            const submitBtn = editLoginForm.querySelector('button[type="submit"]');
-            submitBtn.disabled = true;
-            editLoginError.style.display = 'none';
+            Door.busy();
+            signingIn = true;
             try {
-                const name = editLoginName.value.trim();
+                const name = doorName.value.trim();
                 const email = name.includes('@') ? name : `${name}@${USERNAME_DOMAIN}`;
-                await auth.signInWithEmailAndPassword(email, editLoginPassword.value);
-                editLoginPassword.value = '';
-                // Stay in browsing if the form was closed while signing in.
-                if (editLoginModal.classList.contains('active')) {
-                    closeEditLoginModal();
-                    switchMode('editing');
-                }
+                await auth.signInWithEmailAndPassword(email, doorPassword.value);
+                doorPassword.value = '';
             } catch (error) {
+                signingIn = false;
                 const wrongDetails = [
                     'auth/invalid-credential',
                     'auth/invalid-login-credentials',
@@ -1104,13 +1072,38 @@
                     'auth/user-not-found',
                     'auth/wrong-password'
                 ].includes(error.code);
-                showLoginError(wrongDetails ? 'Incorrect username or password.' : `Could not sign in: ${error.message}`);
-                editLoginPassword.value = '';
-                editLoginPassword.focus();
-            } finally {
-                submitBtn.disabled = false;
+                doorPassword.value = '';
+                Door.ask(wrongDetails ? 'Incorrect username or password.' : `Could not sign in: ${error.message}`);
+                doorPassword.focus();
             }
         });
+
+        // Asks the database whether this account may write, by deleting a book
+        // that doesn't exist: the rules allow that for the owner alone, and it
+        // changes nothing. This keeps the owner's ID out of the public code.
+        async function checkOwner(user) {
+            try {
+                await db.collection('books').doc('owner-check').delete();
+            } catch (error) {
+                return;
+            }
+            if (auth.currentUser?.uid !== user.uid) return;
+            isOwner = true;
+            editingModeBtn.classList.remove('hidden');
+        }
+
+        // Forget everything that was loaded for the last person.
+        function emptyLibrary() {
+            closeModal();
+            menuDropdown.classList.add('hidden');
+            isOwner = false;
+            editingModeBtn.classList.add('hidden');
+            switchMode('browsing');
+            allBooks = [];
+            searchInput.value = '';
+            refreshLibrary();
+            emptyState.classList.add('hidden');
+        }
 
         signOutBtn.addEventListener('click', async () => {
             menuDropdown.classList.add('hidden');
@@ -1119,13 +1112,32 @@
         });
 
         // Firebase remembers the sign-in on this device until Sign Out.
-        auth?.onAuthStateChanged((user) => {
-            signOutBtn.classList.toggle('hidden', !user);
-            if (!user && currentMode === 'editing') {
-                closeModal();
-                switchMode('browsing');
+        async function onUser(user) {
+            if (!user) {
+                emptyLibrary();
+                Door.ask(doorMessage);
+                doorMessage = '';
+                return;
             }
-        });
+            const typed = signingIn;
+            signingIn = false;
+            try {
+                await loadBooks();
+            } catch (error) {
+                if (auth.currentUser?.uid !== user.uid) return;
+                if (error.code === 'permission-denied') {
+                    doorMessage = 'This account has not been let into the library.';
+                    auth.signOut();
+                } else {
+                    Door.broken('The books could not load. Check your connection and refresh the page.');
+                }
+                return;
+            }
+            if (auth.currentUser?.uid !== user.uid) return;
+            checkOwner(user);
+            if (typed) Door.open();
+            else Door.skip();
+        }
 
         function switchMode(mode) {
             currentMode = mode;
@@ -1394,6 +1406,7 @@
                     loadCoverVersions()
                 ]);
                 coverVersions = versions;
+                if (!auth.currentUser) return; // signed out while loading
                 allBooks = snapshot.docs.map(doc => ({
                     id: doc.id,
                     ...doc.data()
@@ -1401,7 +1414,7 @@
                 refreshLibrary();
             } catch (error) {
                 booksContainer.innerHTML = '';
-                showToast(`Error loading books: ${error.message}`, 'error');
+                throw error;
             }
         }
 
@@ -1851,7 +1864,8 @@
             }, 3000);
         }
 
-        loadBooks();
+        if (auth) auth.onAuthStateChanged(onUser);
+        else Door.broken('Sign-in did not load. Refresh the page and try again.');
     </script>
 </body>
 </html>
