@@ -288,7 +288,8 @@
         const width = turn.layer.offsetWidth;
         const back = turn.direction === 'prev';
         const lift = Math.sin(Math.PI * at);
-        const slant = width * 0.1 * lift;
+        // Two pages fold on a straight line, like a leaf hinged at the spine; a single page curls on a slant.
+        const slant = turn.two ? 0 : width * 0.1 * lift;
         // Everything is worked out for a page going right-to-left, then mirrored for "previous".
         const x = px => back ? width - px : px;
         const shape = (topLeft, topRight, bottomRight, bottomLeft) =>
@@ -312,11 +313,9 @@
         const free = turn.two ? 2 * fold - width : fold - Math.min(width - fold, width * 0.2);
         const soft = width * 0.05 * lift;
         const side = back ? 270 : 90;
-        // With two pages the free edge of the leaf stays upright; a single page curls on a slant.
-        const lean = turn.two ? 0 : slant;
         const band = turn.edge.firstChild.style;
-        band.background = `linear-gradient(${side}deg, transparent ${free - soft - lean}px, rgba(40, 20, 0, ${0.3 * lift}) ${free}px)`;
-        band.clipPath = shape(free - soft, free, free - lean, free - lean - soft);
+        band.background = `linear-gradient(${side}deg, transparent ${free - soft - slant}px, rgba(40, 20, 0, ${0.3 * lift}) ${free}px)`;
+        band.clipPath = shape(free - soft, free, free - slant, free - slant - soft);
         Object.assign(turn.shade.style, { width: '100%', background: `linear-gradient(${side}deg, transparent ${fold - width * 0.09}px, rgba(70, 40, 5, ${0.3 * lift}) ${fold}px, transparent ${fold}px)`, clipPath: shape(0, top, bottom, 0) });
     }
 
