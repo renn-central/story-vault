@@ -132,7 +132,7 @@
             else if (act === 'bigger') resize(10);
         });
         els.toc.addEventListener('change', () => {
-            if (els.toc.value) rendition?.display(els.toc.value);
+            if (els.toc.value) goToChapter(els.toc.value);
             els.toc.selectedIndex = 0;
         });
 
@@ -236,6 +236,14 @@
     // One turn: the old pages lie on top of the new ones and are folded away.
     let turning = null, queued = null; // one tap made mid-turn is kept
 
+    // Lets a copy load and paint while all but invisible, so no blank page shows.
+    async function reveal(element, copy) {
+        element.style.opacity = '0.01';
+        await copy.ready();
+        await FRAME();
+        await FRAME();
+    }
+
     async function beginTurn(direction) {
         const view = rendition;
         const layer = document.createElement('div');
@@ -243,7 +251,8 @@
         const old = await copyPage();
         layer.appendChild(old.sheet);
         els.stage.parentElement.appendChild(layer);
-        await old.ready();
+        await reveal(layer, old);
+        layer.style.opacity = '';
         const before = place();
         await view[direction]();
         await FRAME();
@@ -262,13 +271,14 @@
             flap.appendChild(next.sheet);
             next.sheet.style.cssText = 'position: absolute; inset: 0';
             layer.append(flap);
-            await next.ready();
+            await reveal(flap, next);
         } else {
             layer.append(flap);
         }
         layer.append(shade, edge);
         const turn = { direction, view, layer, old: old.sheet, flap, shade, edge, two, at: 0 };
         draw(turn, 0);
+        flap.style.opacity = '';
         return turn;
     }
 
@@ -366,6 +376,18 @@
     // Two pages side by side on wide screens, including a phone held sideways.
     const spreadWidth = () => window.matchMedia('(orientation: landscape)').matches ? 560 : 850;
 
+    // Some books write chapter links relative to the contents file, not the book.
+    function goToChapter(href) {
+        const [path, anchor] = href.split('#');
+        let target = href;
+        if (!book.spine.get(path)) {
+            const name = path.split('/').pop();
+            const section = book.spine.spineItems.find(item => item.href.split('/').pop() === name);
+            if (section) target = anchor ? `${section.href}#${anchor}` : section.href;
+        }
+        rendition?.display(target).catch(err => console.error(err));
+    }
+
     function applyTextSize() {
         rendition.themes.fontSize(`${textSize}%`);
     }
@@ -443,7 +465,9 @@
             rendition.themes.default({
                 'html, body': { background: 'transparent !important', color: '#3b2a14 !important' },
                 'p, li, div, span, h1, h2, h3, h4, h5, h6, blockquote': { color: '#3b2a14 !important' },
-                'a, a:link': { color: '#6e5119 !important' }
+                'a, a:link': { color: '#6e5119 !important' },
+                // Many books are set like print, with indents and no gap between paragraphs.
+                p: { 'margin-top': '0 !important', 'margin-bottom': '0.9em !important' }
             });
             applyTextSize();
             rendition.on('relocated', location => {
