@@ -607,7 +607,7 @@
         <div class="header-menu">
             <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
             <div class="menu-dropdown hidden" id="menuDropdown">
-                <button class="menu-option active" id="browsingModeBtn">📖 Browsing Mode</button>
+                <button class="menu-option active hidden" id="browsingModeBtn">📖 Browsing Mode</button>
                 <button class="menu-option hidden" id="editingModeBtn">✎ Editing Mode</button>
                 <button class="menu-option" id="signOutBtn">⎋ Sign Out</button>
             </div>
@@ -1089,6 +1089,8 @@
             }
             if (auth.currentUser?.uid !== user.uid) return;
             isOwner = true;
+            // Only the owner has two modes to switch between.
+            browsingModeBtn.classList.remove('hidden');
             editingModeBtn.classList.remove('hidden');
         }
 
@@ -1097,7 +1099,9 @@
             closeModal();
             menuDropdown.classList.add('hidden');
             isOwner = false;
+            browsingModeBtn.classList.add('hidden');
             editingModeBtn.classList.add('hidden');
+            VaultReader.close();
             switchMode('browsing');
             allBooks = [];
             searchInput.value = '';
@@ -1111,9 +1115,47 @@
             showToast('Signed out', 'success');
         });
 
-        // Firebase remembers the sign-in on this device until Sign Out.
+        // Sign out after 3 hours with no tap, key press or scroll. The time is
+        // saved on the device, so it also counts while the page is closed.
+        const IDLE_LIMIT = 3 * 60 * 60 * 1000;
+        const IDLE_KEY = 'storyVaultLastActive';
+        let lastActive = 0; // used if the browser won't save the time
+
+        function noteActivity() {
+            lastActive = Date.now();
+            try { localStorage.setItem(IDLE_KEY, lastActive); } catch { /* private window */ }
+        }
+
+        function forgetActivity() {
+            lastActive = 0;
+            try { localStorage.removeItem(IDLE_KEY); } catch { /* private window */ }
+        }
+
+        function signOutIfIdle() {
+            let saved = 0;
+            try { saved = Number(localStorage.getItem(IDLE_KEY)); } catch { /* private window */ }
+            const last = saved || lastActive;
+            if (!auth?.currentUser || !last || Date.now() - last < IDLE_LIMIT) return false;
+            doorMessage = 'You were signed out after 3 hours of inactivity.';
+            auth.signOut();
+            return true;
+        }
+
+        // Check before noting, so the first tap after a long break doesn't reset the clock.
+        function onActivity() {
+            if (signingIn || !auth?.currentUser || signOutIfIdle()) return;
+            noteActivity();
+        }
+
+        ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(type =>
+            window.addEventListener(type, onActivity, { capture: true, passive: true }));
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) signOutIfIdle(); });
+        setInterval(() => { if (!signingIn) signOutIfIdle(); }, 60 * 1000);
+
+        // Firebase remembers the sign-in on this device until Sign Out or 3 idle hours.
         async function onUser(user) {
             if (!user) {
+                forgetActivity();
                 emptyLibrary();
                 Door.ask(doorMessage);
                 doorMessage = '';
@@ -1121,6 +1163,8 @@
             }
             const typed = signingIn;
             signingIn = false;
+            if (!typed && signOutIfIdle()) return;
+            noteActivity();
             try {
                 await loadBooks();
             } catch (error) {
