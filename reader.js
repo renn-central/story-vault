@@ -185,6 +185,14 @@
 
     const FRAME = () => new Promise(resolve => requestAnimationFrame(resolve));
 
+    // Pictures are decoded ahead of being shown; left to itself the browser may paint
+    // the page first and fill them in a moment later, which looks like a blink.
+    function picturesReady(doc) {
+        const images = [...(doc?.images || [])];
+        images.forEach(img => { img.decoding = 'sync'; });
+        return Promise.all(images.map(img => img.decode().catch(() => {})));
+    }
+
     // A still copy of the pages on screen. The copy's frame runs no scripts either.
     async function copyPage() {
         const page = els.stage.parentElement;
@@ -220,7 +228,7 @@
                     const style = doc.createElement('style');
                     style.textContent = rules;
                     doc.documentElement.appendChild(style);
-                    Promise.all([...doc.images].map(img => img.decode().catch(() => {}))).then(resolve);
+                    picturesReady(doc).then(resolve);
                 };
             }));
             clip.appendChild(copy);
@@ -255,6 +263,9 @@
         layer.style.opacity = '';
         const before = place();
         await view[direction]();
+        // The new pages show from under the old ones, so their pictures must be ready too.
+        const pictures = Promise.all([...els.stage.querySelectorAll('iframe')].map(frame => picturesReady(frame.contentDocument)));
+        await Promise.race([pictures, new Promise(resolve => setTimeout(resolve, 600))]);
         await FRAME();
         if (view !== rendition || place() === before) { layer.remove(); return null; } // first or last page
 
