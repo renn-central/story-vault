@@ -539,5 +539,10 @@
         return kinds.get(id);
     }
 
-    window.VaultReader = { open, canRead };
+    // Used on sign-out, so an open book doesn't stay on screen.
+    function closeIfOpen() {
+        if (root && !root.hidden) close();
+    }
+
+    window.VaultReader = { open, canRead, close: closeIfOpen };
 })();
