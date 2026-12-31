@@ -17,8 +17,9 @@ body.locked{overflow:hidden}
 #gate .sign{position:absolute;left:19%;right:19%;top:13.5%;text-align:center;background:linear-gradient(#7d5230,#5b391f);border:.9cqw solid #32200f;border-radius:3cqw;padding:2.4cqw 1cqw 3cqw;box-shadow:0 2cqw 3cqw #0009,inset 0 0 0 .5cqw #c9a24a88;transition:opacity .6s,transform .8s;z-index:3}
 #gate .sign::before,#gate .sign::after{content:"";position:absolute;bottom:100%;width:.8cqw;height:5.5cqw;background:repeating-linear-gradient(#d3ae58 0 1.2cqw,#6e5119 1.2cqw 1.9cqw)}
 #gate .sign::before{left:16%}#gate .sign::after{right:16%}
-#gate .greeter{position:absolute;left:50%;bottom:calc(100% - 1.2cqw);width:23cqw;transform:translateX(-50%);overflow:visible;pointer-events:none}
-#gate .eyes{transform-origin:60px 42px;animation:gate-blink 5s infinite}
+#gate .greeter{position:absolute;left:50%;bottom:-13cqw;width:32cqw;transform:translateX(-50%);z-index:3;overflow:visible;pointer-events:none;transition:opacity .6s}
+#gate.unlock .greeter{opacity:0}
+#gate .eyes{transform-origin:60px 43px;animation:gate-blink 5s infinite}
 @keyframes gate-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 #gate .sign b{display:block;font:700 9.4cqw/1.15 'Cinzel Decorative',serif;color:#f7e3ae;text-shadow:0 .5cqw 0 #2a1908}
 #gate .sign span{display:block;font-style:italic;font-size:max(14px,4.9cqw);color:#e8d5a4}
