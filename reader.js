@@ -77,7 +77,13 @@
     .reader-guide > div b { font-size: 2rem; color: #f1d98c; }
     .reader-guide > div:nth-child(1), .reader-guide > div:nth-child(3) { width: 30%; }
     .reader-guide > div:nth-child(2) { width: 40%; border-left: 2px dashed #a8832f; border-right: 2px dashed #a8832f; }
-    .reader-guide-foot { position: absolute; left: 0; right: 0; bottom: 14%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; }
+    .reader-guide-foot { position: absolute; left: 0; right: 0; bottom: 8%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; }
+    /* Sideways there is little height: keep the columns above, and the buttons in a row. */
+    @media (orientation: landscape) and (max-height: 500px) {
+        .reader-guide > div:not(.reader-guide-foot) { padding-bottom: 96px; gap: 2px; }
+        .reader-guide > .reader-guide-foot { flex-flow: row wrap; justify-content: center; bottom: 12px; }
+        .reader-guide-foot span { width: 100%; }
+    }
 
     .reader-picture { position: fixed; inset: 0; z-index: 8; overflow: hidden; background: rgba(8, 6, 4, 0.96); touch-action: none; cursor: grab; }
     .reader-picture img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; background: #f6ead0; -webkit-user-drag: none; }
@@ -135,6 +141,7 @@
                 <div><b>&#9776;</b>Tap the middle to show or hide the bars</div>
                 <div><b>&#8250;</b>Tap here to go forward</div>
                 <div class="reader-guide-foot">
+                    <span>You can also swipe: left to go forward, right to go back.</span>
                     <button data-act="got">Got it</button>
                     <button data-act="never">Don't show this again</button>
                 </div>
