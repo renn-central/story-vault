@@ -55,19 +55,26 @@ for(const g of gate.querySelectorAll('.growth')){seed=23;g.innerHTML=growth();}
 const lamp=`<defs><radialGradient id="gateGlow"><stop offset="0" stop-color="#ffcf6a" stop-opacity=".6"/><stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/></radialGradient></defs><path d="M75 0V200" stroke="#2a1c0e" stroke-width="4"/><circle cx="75" cy="232" r="90" fill="url(#gateGlow)"/><path d="M57 210L75 195L93 210Z" fill="#3b2812"/><rect x="60" y="210" width="30" height="44" rx="6" fill="#ffd579" stroke="#3b2812" stroke-width="4"/><path d="M75 210v44" stroke="#3b2812" stroke-width="2"/><rect x="57" y="253" width="36" height="7" fill="#3b2812"/>`;
 for(const l of gate.querySelectorAll('.lamp'))l.innerHTML=lamp+vine(20,0,230,.8)+bush(30,8,70,20,60)+vine(128,0,140,.8);
 
-// The library cat, awake and sitting on the welcome sign with one paw raised.
-gate.querySelector('.greeter').innerHTML = `<path d="M82 118C112 122 118 96 104 88C96 84 92 94 101 97C108 101 100 111 80 107Z" fill="#c9732f"/>
-<ellipse cx="60" cy="96" rx="31" ry="32" fill="#d9843a"/><ellipse cx="60" cy="102" rx="17" ry="22" fill="#f6dcb4"/>
-<path d="M32 90q10 3 13 10M31 103q9 1 13 7M88 90q-10 3-13 10" stroke="#a9581e" stroke-width="5" fill="none" stroke-linecap="round"/>
-<ellipse cx="37" cy="124" rx="15" ry="6" fill="#d9843a"/><ellipse cx="83" cy="124" rx="15" ry="6" fill="#d9843a"/>
-<path d="M68 90V119" stroke="#e08d42" stroke-width="14" stroke-linecap="round"/><ellipse cx="68" cy="124" rx="10" ry="6" fill="#f6dcb4"/>
-<g class="paw"><path d="M42 93C28 90 20 80 19 66" stroke="#e08d42" stroke-width="14" fill="none" stroke-linecap="round"/><ellipse cx="19" cy="62" rx="10" ry="11" fill="#f6dcb4"/><path d="M15 53v6M20 52v6M25 55l-2 5" stroke="#c9a06a" stroke-width="1.5" stroke-linecap="round"/></g>
-<path d="M33 37L32 4L57 21ZM63 21L88 4L87 37Z" fill="#d9843a"/><path d="M37 26L36 12L49 21ZM71 21L84 12L83 26Z" fill="#f0b0a0"/>
-<ellipse cx="60" cy="45" rx="31" ry="27" fill="#e08d42"/><path d="M60 19v11M50 21l2 9M70 21l-2 9" stroke="#a9581e" stroke-width="3.5" stroke-linecap="round"/>
-<ellipse cx="60" cy="56" rx="17" ry="12" fill="#f6dcb4"/>
-<ellipse cx="48" cy="43" rx="5" ry="6.5" fill="#2f2210"/><ellipse cx="72" cy="43" rx="5" ry="6.5" fill="#2f2210"/><circle cx="50" cy="40.5" r="2" fill="#fff"/><circle cx="74" cy="40.5" r="2" fill="#fff"/>
-<path d="M56 50h8l-4 5Z" fill="#a9473a"/><path d="M60 55q-1 7-8 5M60 55q1 7 8 5" stroke="#3a220e" stroke-width="2" fill="none" stroke-linecap="round"/>
-<path d="M42 55L18 50M42 60L20 63M78 55l24-5M78 60l22 3" stroke="#f6dcb4" stroke-width="1.2"/>`;
+// The library cat, awake and sitting on the welcome sign, tail curled round its paws.
+gate.querySelector('.greeter').innerHTML = `
+<path d="M45 52C43 66 26 76 24 100C22 116 30 127 44 127H76C90 127 98 116 96 100C94 76 77 66 75 52Z" fill="#d9843a"/>
+<path d="M31 92C37 98 41 108 39 122M89 92C83 98 79 108 81 122" stroke="#b9681f" stroke-width="2" fill="none" stroke-linecap="round"/>
+<path d="M27 90q7 1 11 6M25 101q7 0 11 5M93 90q-7 1-11 6M95 101q-7 0-11 5" stroke="#a9581e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<path d="M50 62C46 76 50 88 60 98C70 88 74 76 70 62Z" fill="#f6dcb4"/>
+<path d="M50 86C45 96 46 112 46 123C46 129 58 129 58 123L60 94L62 123C62 129 74 129 74 123C74 112 75 96 70 86Z" fill="#e3924a"/>
+<path d="M46 100V123M74 100V123M60 96V125" stroke="#b9681f" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+<ellipse cx="52" cy="124" rx="7" ry="4.5" fill="#f6dcb4"/><ellipse cx="68" cy="124" rx="7" ry="4.5" fill="#f6dcb4"/>
+<path d="M91 108C100 124 86 132 66 130C54 129 43 130 36 126" stroke="#c9732f" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M92 118l-7-3M81 128l-2-8M66 129v-8" stroke="#a9581e" stroke-width="3" fill="none" stroke-linecap="round"/>
+<path d="M36 126q5 3 10 3" stroke="#f6dcb4" stroke-width="8" fill="none" stroke-linecap="round"/>
+<path d="M37 34C35 22 36 10 39 6C45 9 52 16 55 22ZM83 34C85 22 84 10 81 6C75 9 68 16 65 22Z" fill="#d9843a"/>
+<path d="M40 27L41 13C45 16 48 19 50 23ZM80 27L79 13C75 16 72 19 70 23Z" fill="#f0b0a0"/>
+<path d="M60 18C78 18 87 29 88 41C92 46 90 52 85 54C80 64 70 68 60 68C50 68 40 64 35 54C30 52 28 46 32 41C33 29 42 18 60 18Z" fill="#e08d42"/>
+<path d="M60 20v10M52 21l2 8M68 21l-2 8M34 44l9 2M86 44l-9 2" stroke="#a9581e" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M60 48C68 48 73 55 71 60C68 65 63 63 60 60C57 63 52 65 49 60C47 55 52 48 60 48Z" fill="#f6dcb4"/>
+<g class="eyes"><path d="M41 42Q47 36 53 42Q47 47 41 42ZM67 42Q73 36 79 42Q73 47 67 42Z" fill="#b9c25a" stroke="#4a2c10" stroke-width="1.3"/><ellipse cx="47" cy="41.7" rx="2" ry="3.6" fill="#22170a"/><ellipse cx="73" cy="41.7" rx="2" ry="3.6" fill="#22170a"/><circle cx="48.3" cy="40" r="1" fill="#fff"/><circle cx="74.3" cy="40" r="1" fill="#fff"/></g>
+<path d="M57 51h6l-3 3.5Z" fill="#a9473a"/><path d="M60 54.5q-1 5-6 4M60 54.5q1 5 6 4" stroke="#6b3d17" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+<path d="M48 54L25 51M48 58L27 61M72 54l23-3M72 58l21 3" stroke="#fbeedd" stroke-width=".8" opacity=".85"/>`;
 
 const form = gate.querySelector('form'), msg = gate.querySelector('#msg'), button = form.querySelector('button');
 for (let i = 0; i < 18; i++) {

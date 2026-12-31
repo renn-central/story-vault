@@ -18,8 +18,8 @@ body.locked{overflow:hidden}
 #gate .sign::before,#gate .sign::after{content:"";position:absolute;bottom:100%;width:.8cqw;height:5.5cqw;background:repeating-linear-gradient(#d3ae58 0 1.2cqw,#6e5119 1.2cqw 1.9cqw)}
 #gate .sign::before{left:16%}#gate .sign::after{right:16%}
 #gate .greeter{position:absolute;left:50%;bottom:calc(100% - 1.2cqw);width:23cqw;transform:translateX(-50%);overflow:visible;pointer-events:none}
-#gate .paw{transform-origin:42px 93px;animation:gate-wave 3.2s ease-in-out infinite}
-@keyframes gate-wave{0%,55%,100%{transform:rotate(0)}65%,85%{transform:rotate(-16deg)}75%,95%{transform:rotate(10deg)}}
+#gate .eyes{transform-origin:60px 42px;animation:gate-blink 5s infinite}
+@keyframes gate-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
 #gate .sign b{display:block;font:700 9.4cqw/1.15 'Cinzel Decorative',serif;color:#f7e3ae;text-shadow:0 .5cqw 0 #2a1908}
 #gate .sign span{display:block;font-style:italic;font-size:max(14px,4.9cqw);color:#e8d5a4}
 #gate form{position:absolute;left:16%;right:16%;bottom:6.5%;z-index:3;background:#24160bee;border:2px solid #c49a3f;border-radius:14px;padding:clamp(10px,3.4cqw,18px);box-shadow:0 6px 18px #000a,inset 0 0 0 4px #24160b,inset 0 0 0 5px #c49a3f66;transition:opacity .45s,transform .45s}
@@ -48,7 +48,7 @@ body.locked{overflow:hidden}
 #gate.enter .light{opacity:0}
 #gate.enter.gone{opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
 #gate.enter .lamp,#gate.enter .fly{opacity:0;animation:none;transition:opacity .5s}
-@media(prefers-reduced-motion:reduce){#gate .leaf,#gate #scene,#gate .sign,#gate form{transition:none!important}#gate.enter #scene{transform:none}#gate .fly,#gate .shake,#gate .paw{animation:none}}
+@media(prefers-reduced-motion:reduce){#gate .leaf,#gate #scene,#gate .sign,#gate form{transition:none!important}#gate.enter #scene{transform:none}#gate .fly,#gate .shake,#gate .eyes{animation:none}}
 #gate[hidden]{display:none}
 /* the wall behind the doorway must not stretch the page */
 #gate{contain:paint}
