@@ -1,5 +1,5 @@
 // The in-page EPUB reader. Fetches a book from Google Drive and shows it on a
-// parchment page; the place you stopped at is remembered on this device.
+// parchment page; your place and bookmarks follow your account (reading.js).
 (() => {
     // Public browser key: Google only accepts it from renn-central.github.io,
     // and only for the Drive API.
@@ -17,10 +17,10 @@
     .reader button, .reader select { font: 600 1rem 'Crimson Text', Georgia, serif; color: #f3e9d2; background: #4a2d17; border: 1px solid #6e5119; border-radius: 5px; min-width: 40px; height: 38px; padding: 0 10px; cursor: pointer; }
     .reader button:focus-visible, .reader select:focus-visible { outline: 2px solid #f1d98c; }
     .reader .reader-toc { width: 46px; padding: 0; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; }
-    .reader-page { flex: 1; min-height: 0; position: relative; width: min(1100px, 100% - 20px); margin: 10px auto; padding: 24px 28px; background: #f6ead0; border-radius: 6px; box-shadow: 0 0 0 6px #4a2d17, 0 0 40px rgba(255, 196, 100, 0.25); }
+    .reader-page { flex: 1; min-height: 0; position: relative; width: min(1100px, 100% - 20px); margin: 10px auto; padding: 24px 28px; background: var(--paper); border-radius: 6px; box-shadow: 0 0 0 6px #4a2d17, 0 0 40px rgba(255, 196, 100, 0.25); }
     .reader-stage { width: 100%; height: 100%; }
     .reader-touch { position: absolute; inset: 0; cursor: pointer; touch-action: none; }
-    .reader-message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 1.2rem; color: #3b2a14; background: #f6ead0; border-radius: 6px; }
+    .reader-message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2rem; text-align: center; font-size: 1.2rem; color: var(--ink); background: var(--paper); border-radius: 6px; }
     .reader-message[hidden] { display: none; }
     .reader-foot { display: flex; align-items: center; gap: 12px; padding: 4px 12px 10px; }
     .reader-track { flex: 1; position: relative; height: 34px; margin: 0 20px; }
@@ -50,9 +50,55 @@
     .reader-touch { z-index: 3; outline: none; }
     .reader-turn { position: absolute; inset: 0; z-index: 2; overflow: hidden; border-radius: 6px; pointer-events: none; }
     .reader-turn > div { position: absolute; top: 0; bottom: 0; left: 0; }
-    .reader-sheet { width: 100%; overflow: hidden; background: #f6ead0; }
+    .reader-sheet { width: 100%; overflow: hidden; background: var(--paper); }
     .reader-window { position: absolute; overflow: hidden; }
     .reader-window iframe { position: absolute; border: 0; }
+
+    .reader { --paper: #f6ead0; --ink: #3b2a14; --link: #6e5119; --curl: #d9c495; --curl-light: #fffaea; --curl-dark: #b89e70; }
+    .reader[data-theme="sepia"] { --paper: #e5cc9b; --ink: #42290f; --link: #6b430f; --curl: #cfb178; --curl-light: #f8e8c2; --curl-dark: #a5854c; }
+    .reader[data-theme="night"] { --paper: #15120e; --ink: #c4b595; --link: #d3a95a; --curl: #2b241b; --curl-light: #4a3f2f; --curl-dark: #100d09; }
+
+    .reader [hidden] { display: none !important; }
+    .reader-panel { position: absolute; z-index: 7; top: 58px; right: 8px; width: min(320px, 100% - 16px); max-height: 70%; overflow-y: auto; padding: 12px; background: #32200f; border: 1px solid #6e5119; border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+    .reader-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .reader-row > button { flex: 1; }
+    .reader button[aria-pressed="true"] { background: #8a6420; border-color: #f1d98c; }
+    .reader-wide { width: 100%; }
+    .reader-marks { list-style: none; margin: 10px 0 0; padding: 0; }
+    .reader-marks li { display: flex; gap: 6px; margin-bottom: 6px; }
+    .reader .reader-marks .reader-jump { flex: 1; min-width: 0; height: auto; padding: 6px 10px; text-align: left; font-weight: 400; }
+    .reader-jump b, .reader-jump span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .reader-note { margin: 8px 0 0; font-size: 0.95rem; opacity: 0.8; }
+    .reader button.reader-ribbon svg { display: block; width: 16px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; }
+    .reader button.reader-ribbon.marked svg { fill: #e0a23c; stroke: #e0a23c; }
+
+    .reader-guide { position: absolute; inset: 0; z-index: 4; display: flex; border-radius: 6px; overflow: hidden; background: rgba(12, 20, 14, 0.9); text-align: center; font-size: 1.15rem; }
+    .reader-guide > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; }
+    .reader-guide > div b { font-size: 2rem; color: #f1d98c; }
+    .reader-guide > div:nth-child(1), .reader-guide > div:nth-child(3) { width: 30%; }
+    .reader-guide > div:nth-child(2) { width: 40%; border-left: 2px dashed #a8832f; border-right: 2px dashed #a8832f; }
+    .reader-guide-foot { position: absolute; left: 0; right: 0; bottom: 14%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; }
+
+    .reader-picture { position: fixed; inset: 0; z-index: 8; overflow: hidden; background: rgba(8, 6, 4, 0.96); touch-action: none; cursor: grab; }
+    .reader-picture img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; background: #f6ead0; -webkit-user-drag: none; }
+    .reader-picture-bar { position: absolute; right: 10px; bottom: 14px; display: flex; gap: 8px; }
+
+    .reader-mini { display: none; }
+    .reader [data-act="guide"] { display: none; }
+    /* Phones: the bars float over the page and slide away, so the text gets the
+       whole screen and nothing is re-laid out when they come and go. */
+    @media (max-width: 639px), (orientation: landscape) and (max-height: 500px) {
+        .reader [data-act="guide"] { display: block; }
+        .reader .reader-page { width: calc(100% - 12px); margin: 6px auto 0; padding: 14px 14px 8px; box-shadow: 0 0 0 3px #4a2d17; }
+        .reader-mini { display: flex; align-items: center; gap: 8px; height: 20px; padding: 2px 12px 0; font-size: 0.8rem; opacity: 0.75; }
+        .reader-mini i { flex: 1; height: 3px; border-radius: 2px; background: #4a2d17; overflow: hidden; }
+        .reader-mini u { display: block; height: 100%; width: 0; background: #c9963a; }
+        .reader .reader-bar, .reader .reader-foot { position: absolute; left: 0; right: 0; z-index: 6; transition: transform 0.25s ease, visibility 0.25s; }
+        .reader .reader-bar { top: 0; }
+        .reader .reader-foot { bottom: 0; background: #32200f; border-top: 2px solid #6e5119; padding-top: 6px; }
+        .reader.immersed .reader-bar { transform: translateY(-105%); visibility: hidden; }
+        .reader.immersed .reader-foot { transform: translateY(105%); visibility: hidden; }
+    }
 `;
 
     const html = `
@@ -60,22 +106,60 @@
             <button data-act="close" aria-label="Close book">&#8592;</button>
             <select class="reader-toc" aria-label="Chapters"></select>
             <div class="reader-title" id="readerTitle"></div>
-            <button data-act="smaller" aria-label="Smaller text">A&minus;</button>
-            <button data-act="bigger" aria-label="Bigger text">A+</button>
+            <button class="reader-ribbon" data-act="marks" aria-label="Bookmarks"><svg viewBox="0 0 16 20"><path d="M2 2h12v16l-6-5-6 5Z"/></svg></button>
+            <button data-act="settings" aria-label="Text size and colours">Aa</button>
+        </div>
+        <div class="reader-panel" data-panel="settings" hidden>
+            <div class="reader-row">
+                <button data-act="smaller" aria-label="Smaller text">A&minus;</button>
+                <button data-act="bigger" aria-label="Bigger text">A+</button>
+            </div>
+            <div class="reader-row">
+                <button data-theme-pick="day">Day</button>
+                <button data-theme-pick="sepia">Sepia</button>
+                <button data-theme-pick="night">Night</button>
+            </div>
+            <button class="reader-wide" data-act="guide">Show tap guide</button>
+        </div>
+        <div class="reader-panel" data-panel="marks" hidden>
+            <button class="reader-wide" data-act="mark">Bookmark this page</button>
+            <ul class="reader-marks"></ul>
+            <p class="reader-note"></p>
         </div>
         <div class="reader-page">
             <div class="reader-stage"></div>
             <div class="reader-touch"></div>
             <div class="reader-message" role="status"></div>
+            <div class="reader-guide" hidden>
+                <div><b>&#8249;</b>Tap here to go back</div>
+                <div><b>&#9776;</b>Tap the middle to show or hide the bars</div>
+                <div><b>&#8250;</b>Tap here to go forward</div>
+                <div class="reader-guide-foot">
+                    <button data-act="got">Got it</button>
+                    <button data-act="never">Don't show this again</button>
+                </div>
+            </div>
         </div>
+        <div class="reader-mini" aria-hidden="true"><i><u></u></i><span></span></div>
         <div class="reader-foot">
             <button data-act="prev" aria-label="Previous page">&#8249;</button>
             <div class="reader-track"><div class="reader-cat">${CAT}</div></div>
             <span class="reader-percent"></span>
             <button data-act="next" aria-label="Next page">&#8250;</button>
+        </div>
+        <div class="reader-picture" hidden>
+            <img alt="">
+            <div class="reader-picture-bar">
+                <button data-zoom="out" aria-label="Zoom out">&minus;</button>
+                <button data-zoom="in" aria-label="Zoom in">+</button>
+                <button data-zoom="close">Close</button>
+            </div>
         </div>`;
 
-    let root, els, book, rendition, key, cfi, session = 0, abort, returnFocus;
+    let root, els, book, rendition, reading, cfi, here, toc = [], session = 0, abort, returnFocus;
+    // Your place is only saved once you have moved, so merely opening a book on
+    // one device never overrides where you got to on another.
+    let moved = false, hideTimer, viewer;
 
     const load = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
@@ -108,6 +192,241 @@
         return drag;
     }
 
+    const THEMES = ['day', 'sepia', 'night'];
+    let theme = THEMES.includes(load('storyvault.theme')) ? load('storyvault.theme') : 'day';
+    const phone = () => window.matchMedia('(max-width: 639px), (orientation: landscape) and (max-height: 500px)').matches;
+
+    function colour(doc) {
+        const tone = name => getComputedStyle(root).getPropertyValue(name).trim();
+        let style = doc.getElementById('vault-colours');
+        if (!style) {
+            style = doc.createElement('style');
+            style.id = 'vault-colours';
+            (doc.head || doc.documentElement).appendChild(style);
+        }
+        style.textContent = `html, body { background: transparent !important; color: ${tone('--ink')} !important; }
+            p, li, div, span, h1, h2, h3, h4, h5, h6, blockquote { color: ${tone('--ink')} !important; }
+            a, a:link { color: ${tone('--link')} !important; }`
+            // At night also undo colours the book sets itself. Pictures keep theirs,
+            // on a pale backing so that black line drawings stay visible.
+            + (theme === 'night' ? `body * { color: ${tone('--ink')} !important; background-color: transparent !important; }
+            body a:link { color: ${tone('--link')} !important; }
+            body img { background-color: #e8dcc0 !important; }` : '');
+    }
+
+    function setTheme(name) {
+        theme = name;
+        save('storyvault.theme', name);
+        root.dataset.theme = name;
+        root.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themePick === name));
+        els.stage.querySelectorAll('iframe').forEach(frame => frame.contentDocument && colour(frame.contentDocument));
+    }
+
+    // Phone bars: hidden three seconds into the book, unless you use them first.
+    function bars(show) {
+        clearTimeout(hideTimer);
+        root.classList.toggle('immersed', !show && phone());
+        if (!show) closePanels();
+    }
+    const hideSoon = () => { clearTimeout(hideTimer); hideTimer = setTimeout(() => bars(false), 3000); };
+
+    function closePanels() {
+        root.querySelectorAll('.reader-panel').forEach(panel => { panel.hidden = true; });
+    }
+
+    function togglePanel(name) {
+        const panel = root.querySelector(`[data-panel="${name}"]`);
+        const show = panel.hidden;
+        closePanels();
+        clearTimeout(hideTimer);
+        panel.hidden = !show;
+        if (show && name === 'marks') listMarks();
+    }
+
+    function showGuide() {
+        closePanels();
+        bars(false);
+        els.guide.hidden = false;
+    }
+
+    function hideGuide(forGood) {
+        els.guide.hidden = true;
+        if (forGood) save('storyvault.noGuide', '1');
+        bars(true);
+        hideSoon();
+    }
+
+    // Bookmarks on the pages now showing.
+    function marksHere() {
+        if (!here || !reading) return [];
+        const compare = new ePub.CFI();
+        return reading.marks().filter(m => compare.compare(m.cfi, here.start.cfi) >= 0 && compare.compare(m.cfi, here.end.cfi) <= 0);
+    }
+
+    function showMarked() {
+        const marked = marksHere().length > 0;
+        els.ribbon.classList.toggle('marked', marked);
+        els.mark.textContent = marked ? 'Remove the bookmark on this page' : 'Bookmark this page';
+        els.mark.disabled = !here;
+    }
+
+    function listMarks() {
+        showMarked();
+        els.marks.textContent = '';
+        reading?.marks().forEach(mark => {
+            const item = document.createElement('li');
+            const jump = document.createElement('button');
+            jump.className = 'reader-jump';
+            const where = document.createElement('b');
+            where.textContent = [mark.percent == null ? '' : `${mark.percent}%`, mark.chapter].filter(Boolean).join(' · ') || 'Bookmark';
+            const words = document.createElement('span');
+            words.textContent = mark.text || '';
+            jump.append(where, words);
+            jump.addEventListener('click', () => { closePanels(); goTo(mark.cfi); bars(false); });
+            const remove = document.createElement('button');
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', 'Remove bookmark');
+            remove.addEventListener('click', () => { reading.removeMark(mark.id); listMarks(); });
+            item.append(jump, remove);
+            els.marks.appendChild(item);
+        });
+        els.note.textContent = reading?.synced ? 'Saved to your account.' : 'Saved on this device only for now.';
+    }
+
+    function toggleMark() {
+        if (!here) return;
+        const marked = marksHere();
+        if (marked.length) marked.forEach(m => reading.removeMark(m.id));
+        else {
+            const section = here.start.href.split('/').pop();
+            const chapter = toc.find(item => item.href.split('#')[0].split('/').pop() === section);
+            let text = '';
+            try {
+                const range = rendition.getRange(here.start.cfi);
+                const node = range.startContainer;
+                text = (node.nodeType === 3 ? node.data.slice(range.startOffset) : node.textContent).trim();
+                if (text.length < 20) text = node.parentElement.textContent.trim();
+            } catch { /* a page with no words */ }
+            reading.addMark({
+                cfi: here.start.cfi,
+                percent: book.locations.length() ? Math.round(book.locations.percentageFromCfi(here.start.cfi) * 100) : null,
+                chapter: chapter?.label.trim() || '',
+                text: text.replace(/\s+/g, ' ').slice(0, 80)
+            });
+        }
+        listMarks();
+    }
+
+    function goTo(target) {
+        moved = true;
+        rendition?.display(target).catch(err => console.error(err));
+    }
+
+    // A picture of a useful size under the finger. The outer edges of the page
+    // always turn, so a full-page picture can still be tapped past.
+    function pictureAt(x, y) {
+        for (const frame of els.stage.querySelectorAll('iframe')) {
+            const box = frame.getBoundingClientRect();
+            const hit = frame.contentDocument?.elementFromPoint(x - box.left, y - box.top);
+            if (!hit) continue;
+            const image = hit.closest('img, image') || hit.closest('svg')?.querySelector('image');
+            if (!image) continue;
+            const size = image.getBoundingClientRect();
+            if (size.width < 90 && size.height < 90) continue;
+            const src = image.localName === 'img' ? image.currentSrc || image.src
+                : image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+            if (src) return new URL(src, frame.contentDocument.baseURI).href;
+        }
+        return null;
+    }
+
+    function tap(x, y) {
+        const box = els.touch.getBoundingClientRect();
+        const part = (x - box.left) / box.width;
+        const open = root.querySelector('.reader-panel:not([hidden])');
+        if (open) return closePanels();
+        const picture = part > 0.15 && part < 0.85 && pictureAt(x, y);
+        if (picture) return viewer.open(picture);
+        if (!phone()) return turn(part < 0.5 ? 'prev' : 'next');
+        if (part > 0.3 && part < 0.7) return bars(root.classList.contains('immersed'));
+        bars(false);
+        turn(part < 0.5 ? 'prev' : 'next');
+    }
+
+    // Full-screen picture with pinch, wheel and button zoom.
+    function pictureViewer(layer) {
+        const img = layer.querySelector('img');
+        const fingers = new Map();
+        let scale = 1, fit = 1, x = 0, y = 0;
+        const paint = () => {
+            // Keep it from being dragged away: centred while small, edge-bound when large.
+            const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+            const bound = (at, size, room) => size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, at));
+            x = bound(x, w, layer.clientWidth);
+            y = bound(y, h, layer.clientHeight);
+            img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+        };
+        const zoom = (factor, cx = layer.clientWidth / 2, cy = layer.clientHeight / 2) => {
+            const next = Math.max(fit, Math.min(Math.max(fit * 6, 3), scale * factor));
+            x = cx - (cx - x) * next / scale;
+            y = cy - (cy - y) * next / scale;
+            scale = next;
+            paint();
+        };
+        const refit = () => {
+            fit = Math.min(layer.clientWidth / img.naturalWidth, layer.clientHeight / img.naturalHeight) || 1;
+            scale = fit;
+            x = y = 0;
+            paint();
+        };
+        img.addEventListener('load', refit);
+        window.addEventListener('resize', () => { if (!layer.hidden) refit(); });
+        layer.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }, { passive: false });
+        layer.addEventListener('dblclick', e => { if (!e.target.closest('button')) scale > fit * 1.05 ? refit() : zoom(2.5, e.clientX, e.clientY); });
+        layer.addEventListener('pointerdown', e => {
+            if (e.target.closest('button')) return;
+            layer.setPointerCapture(e.pointerId);
+            fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        });
+        layer.addEventListener('pointermove', e => {
+            const finger = fingers.get(e.pointerId);
+            if (!finger) return;
+            const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+            const dx = e.clientX - finger.x, dy = e.clientY - finger.y;
+            if (other) {
+                const before = Math.hypot(finger.x - other.x, finger.y - other.y);
+                const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+                x += dx / 2;
+                y += dy / 2;
+                if (before) zoom(after / before, (e.clientX + other.x) / 2, (e.clientY + other.y) / 2);
+            } else {
+                x += dx;
+                y += dy;
+                paint();
+            }
+            fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        });
+        ['pointerup', 'pointercancel'].forEach(type => layer.addEventListener(type, e => fingers.delete(e.pointerId)));
+        layer.addEventListener('click', e => {
+            const act = e.target.closest('[data-zoom]')?.dataset.zoom;
+            if (act === 'in') zoom(1.6);
+            else if (act === 'out') zoom(1 / 1.6);
+            else if (act === 'close') history.back(); // popstate hides it
+        });
+        return {
+            get showing() { return !layer.hidden; },
+            open(src) {
+                history.pushState({ reader: true, picture: true }, '');
+                img.removeAttribute('src');
+                layer.hidden = false;
+                fingers.clear();
+                img.src = src;
+                layer.querySelector('[data-zoom="close"]').focus();
+            },
+            hide() { layer.hidden = true; }
+        };
+    }
+
     function build() {
         const style = document.createElement('style');
         style.textContent = css;
@@ -123,20 +442,44 @@
         const $ = s => root.querySelector(s);
         els = {
             title: $('.reader-title'), toc: $('.reader-toc'), stage: $('.reader-stage'), touch: $('.reader-touch'),
-            message: $('.reader-message'), track: $('.reader-track'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]')
+            message: $('.reader-message'), track: $('.reader-track'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]'),
+            guide: $('.reader-guide'), ribbon: $('.reader-ribbon'), mark: $('[data-act="mark"]'), marks: $('.reader-marks'), note: $('.reader-note'),
+            mini: $('.reader-mini u'), miniPercent: $('.reader-mini span')
         };
+        viewer = pictureViewer($('.reader-picture'));
+        setTheme(theme);
+        // Using a bar keeps it up.
+        [$('.reader-bar'), $('.reader-foot')].forEach(bar => bar.addEventListener('pointerdown', () => clearTimeout(hideTimer)));
+        // Save before the tab is put away; on coming back, catch up with other devices.
+        document.addEventListener('visibilitychange', async () => {
+            if (root.hidden || !reading) return;
+            if (document.hidden) return reading.flush();
+            const current = reading;
+            if (await current.pull() && current === reading && rendition && current.place.cfi) {
+                moved = false;
+                rendition.display(current.place.cfi).catch(err => console.error(err));
+            }
+        });
+        window.addEventListener('pagehide', () => reading?.flush());
 
         root.addEventListener('click', e => {
+            const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;
+            if (pick) return setTheme(pick);
             const act = e.target.closest('[data-act]')?.dataset.act;
             if (act === 'close') close();
             else if (act === 'prev') turn('prev');
             else if (act === 'next') turn('next');
             else if (act === 'smaller') resize(-10);
             else if (act === 'bigger') resize(10);
+            else if (act === 'marks' || act === 'settings') togglePanel(act);
+            else if (act === 'mark') toggleMark();
+            else if (act === 'guide') showGuide();
+            else if (act === 'got') hideGuide(false);
+            else if (act === 'never') hideGuide(true);
         });
         makeDraggable($('.reader-track'));
         els.toc.addEventListener('change', () => {
-            if (els.toc.value) goToChapter(els.toc.value);
+            if (els.toc.value) { goToChapter(els.toc.value); bars(false); }
             els.toc.selectedIndex = 0;
         });
 
@@ -162,8 +505,8 @@
             press = null;
             if (drag) return drag.end(!cancelled && drag.at > 0.15);
             if (cancelled) return;
-            const box = els.touch.getBoundingClientRect();
-            turn(Math.abs(e.clientX - x) > 8 ? (e.clientX < x ? 'next' : 'prev') : e.clientX - box.left < box.width / 2 ? 'prev' : 'next');
+            if (Math.abs(e.clientX - x) > 8) return turn(e.clientX < x ? 'next' : 'prev');
+            tap(e.clientX, e.clientY);
         };
         els.touch.addEventListener('pointerup', e => release(e, false));
         els.touch.addEventListener('pointercancel', e => release(e, true));
@@ -172,7 +515,8 @@
         window.addEventListener('keydown', e => {
             if (root.hidden) return;
             e.stopPropagation();
-            if (e.key === 'Escape') return close();
+            if (viewer.showing) { if (e.key === 'Escape') history.back(); return; }
+            if (e.key === 'Escape') return root.querySelector('.reader-panel:not([hidden])') ? closePanels() : close();
             if (e.target === els.toc) return;
             if (e.key === 'ArrowLeft' || e.key === 'PageUp') turn('prev');
             else if (e.key === 'ArrowRight' || e.key === 'PageDown') turn('next');
@@ -184,7 +528,10 @@
         });
 
         // The phone's back button closes the book instead of leaving the library.
-        window.addEventListener('popstate', () => { if (!root.hidden) hide(); });
+        window.addEventListener('popstate', () => {
+            if (viewer.showing) viewer.hide();
+            else if (!root.hidden) hide();
+        });
     }
 
     const FRAME = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -321,7 +668,7 @@
         } else {
             const size = Math.min(width - fold, width * 0.2);
             turn.flap.style.clipPath = shape(top - size, top, bottom, bottom - size * 1.15);
-            turn.flap.style.background = `linear-gradient(${back ? 270 : 90}deg, #d9c495 ${fold - size}px, #fffaea ${fold - size * 0.25}px, #b89e70 ${fold}px)`;
+            turn.flap.style.background = `linear-gradient(${back ? 270 : 90}deg, var(--curl) ${fold - size}px, var(--curl-light) ${fold - size * 0.25}px, var(--curl-dark) ${fold}px)`;
         }
 
         // Soft shadows: beside the free edge of the leaf, and along the fold.
@@ -364,6 +711,8 @@
     // drag, when given, settles to true (finish the turn) or false (let the page fall back).
     async function turn(direction, drag) {
         if (!rendition || !els.message.hidden) return;
+        moved = true;
+        closePanels();
         if (turning) { if (!drag) queued = direction; return; }
         turning = direction;
         try {
@@ -399,7 +748,7 @@
             const section = book.spine.spineItems.find(item => item.href.split('/').pop() === name);
             if (section) target = anchor ? `${section.href}#${anchor}` : section.href;
         }
-        rendition?.display(target).catch(err => console.error(err));
+        goTo(target);
     }
 
     function applyTextSize() {
@@ -418,6 +767,8 @@
     function moveCat(part) {
         els.cat.style.left = `${part * 100}%`;
         els.percent.textContent = `${Math.round(part * 100)}%`;
+        els.mini.style.width = `${part * 100}%`;
+        els.miniPercent.textContent = els.percent.textContent;
     }
 
     function showProgress(at) {
@@ -453,7 +804,7 @@
             track.classList.remove('dragging');
             if (stale) return;
             if (cancelled || turning) return showProgress(cfi);
-            rendition.display(book.locations.cfiFromPercentage(partAt(e.clientX))).catch(err => console.error(err));
+            goTo(book.locations.cfiFromPercentage(partAt(e.clientX)));
         };
         track.addEventListener('pointerup', e => release(e, false));
         track.addEventListener('pointercancel', e => release(e, true));
@@ -540,13 +891,23 @@
         dispose();
         const mine = ++session;
         abort = new AbortController();
-        key = `storyvault.place.${id}`;
-        cfi = load(key);
+        const record = reading = VaultReading.open(id);
+        const pulled = record.pull();
+        cfi = here = null;
+        toc = [];
+        moved = false;
+        closePanels();
+        bars(true);
+        els.guide.hidden = true;
+        viewer.hide();
+        showMarked();
         returnFocus = document.activeElement;
         els.title.textContent = title;
         els.toc.innerHTML = '<option value="">&#9776;</option>';
         els.cat.style.left = '0%';
         els.percent.textContent = '';
+        els.mini.style.width = '0';
+        els.miniPercent.textContent = '';
         els.track.classList.remove('ready', 'dragging');
         els.message.textContent = 'Fetching your book…';
         els.message.hidden = false;
@@ -567,21 +928,23 @@
             const opened = ePub();
             book = opened;
             await opened.open(data, 'binary');
+            await pulled;
             if (mine !== session) return;
+            cfi = record.place?.cfi;
             rendition = opened.renderTo(els.stage, { width: '100%', height: '100%', spread: 'auto', minSpreadWidth: spreadWidth() });
             rendition.themes.default({
-                'html, body': { background: 'transparent !important', color: '#3b2a14 !important' },
-                'p, li, div, span, h1, h2, h3, h4, h5, h6, blockquote': { color: '#3b2a14 !important' },
-                'a, a:link': { color: '#6e5119 !important' },
                 // Many books are set like print, with indents and no gap between paragraphs.
                 p: { 'margin-top': '0 !important', 'margin-bottom': '0.9em !important' }
             });
+            rendition.hooks.content.register(contents => colour(contents.document));
             applyTextSize();
             rendition.on('relocated', location => {
                 if (mine !== session) return;
                 cfi = location.start.cfi;
-                save(key, cfi);
+                here = location;
                 showProgress(cfi);
+                showMarked();
+                if (moved) record.moveTo(cfi, book.locations.length() ? Math.round(book.locations.percentageFromCfi(cfi) * 100) : null);
             });
             try {
                 await rendition.display(cfi || undefined);
@@ -590,8 +953,10 @@
             }
             if (mine !== session) return;
             els.message.hidden = true;
+            if (phone() && !load('storyvault.noGuide')) showGuide();
+            else hideSoon();
 
-            const { toc } = await opened.loaded.navigation;
+            ({ toc } = await opened.loaded.navigation);
             if (mine !== session) return;
             const addChapters = (items, depth) => items.forEach(item => {
                 els.toc.add(new Option('\u00a0\u00a0'.repeat(depth) + item.label.trim(), item.href));
@@ -615,6 +980,9 @@
         session++;
         abort?.abort();
         queued = null;
+        clearTimeout(hideTimer);
+        reading?.flush();
+        reading = here = null;
         els?.stage.parentElement.querySelectorAll('.reader-turn').forEach(el => el.remove());
         try { book?.destroy(); } catch { /* half-opened book */ }
         book = rendition = null;
@@ -623,6 +991,7 @@
 
     function hide() {
         dispose();
+        viewer.hide();
         root.hidden = true;
         document.body.style.overflow = '';
         returnFocus?.focus();
@@ -651,7 +1020,9 @@
 
     // Used on sign-out, so an open book doesn't stay on screen.
     function closeIfOpen() {
-        if (root && !root.hidden) close();
+        if (!root || root.hidden) return;
+        if (viewer.showing) history.go(-2);
+        else close();
     }
 
     window.VaultReader = { open, canRead, close: closeIfOpen };
