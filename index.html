@@ -357,6 +357,23 @@
             cursor: pointer;
         }
 
+        /* Back-to-top arrow: fades in once you are well down the shelves */
+        .to-top {
+            position: fixed;
+            right: calc(14px + env(safe-area-inset-right));
+            bottom: calc(18px + env(safe-area-inset-bottom));
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            z-index: 140;
+            display: grid;
+            place-items: center;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.35s, visibility 0.35s;
+        }
+        .to-top.show { opacity: 1; visibility: visible; }
+
         /* Popups */
         .modal {
             display: none;
@@ -686,6 +703,10 @@
             <p>Try adjusting your search or filters</p>
         </div>
     </main>
+
+    <button type="button" class="nav-btn to-top" id="toTopBtn" aria-label="Back to top">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg>
+    </button>
 
     <!-- Book Detail Modal -->
     <div id="bookModal" class="modal">
@@ -1037,6 +1058,15 @@
         // Firebase accounts are email addresses, so a typed username gets this
         // made-up ending. No mail can be sent to it.
         const USERNAME_DOMAIN = 'storyvault.example.com';
+
+        const toTopBtn = document.getElementById('toTopBtn');
+        const updateToTop = () => toTopBtn.classList.toggle('show', window.scrollY > window.innerHeight);
+        window.addEventListener('scroll', updateToTop, { passive: true });
+        window.addEventListener('resize', updateToTop);
+        toTopBtn.addEventListener('click', () => {
+            const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+        });
 
         menuBtn.addEventListener('click', (e) => {
             e.stopPropagation();
