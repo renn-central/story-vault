@@ -89,6 +89,10 @@
     .reader-picture img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; background: #f6ead0; -webkit-user-drag: none; }
     .reader-picture-bar { position: absolute; right: 10px; bottom: 14px; display: flex; gap: 8px; }
 
+    .reader-zooms { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+    .reader .reader-zooms button { position: absolute; width: 38px; padding: 0; pointer-events: auto; background: rgba(50, 32, 15, 0.85); }
+    .reader-zooms svg { display: block; width: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
     .reader-mini { display: none; }
     .reader [data-act="guide"] { display: none; }
     /* Phones: the bars float over the page and slide away, so the text gets the
@@ -135,6 +139,7 @@
         <div class="reader-page">
             <div class="reader-stage"></div>
             <div class="reader-touch"></div>
+            <div class="reader-zooms"></div>
             <div class="reader-message" role="status"></div>
             <div class="reader-guide" hidden>
                 <div><b>&#8249;</b>Tap here to go back</div>
@@ -329,8 +334,24 @@
         rendition?.display(target).catch(err => console.error(err));
     }
 
-    // A picture of a useful size under the finger. The outer edges of the page
-    // always turn, so a full-page picture can still be tapped past.
+    function pictureSource(image, doc) {
+        const src = image.localName === 'img' ? image.currentSrc || image.src
+            : image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+        return src ? new URL(src, doc.baseURI).href : null;
+    }
+
+    const twoPages = () => rendition?.manager?.layout?.divisor > 1;
+
+    // A picture that fills most of a page is tapped like any other page, so it
+    // gets its own zoom button instead.
+    function fillsPage(size) {
+        const view = els.stage.querySelector('.epub-container')?.getBoundingClientRect();
+        if (!view) return false;
+        const width = size.width / (view.width / (twoPages() ? 2 : 1)), height = size.height / view.height;
+        return width * height > 0.5 || (height > 0.7 && width > 0.4);
+    }
+
+    // A smaller picture of a useful size under the finger.
     function pictureAt(x, y) {
         for (const frame of els.stage.querySelectorAll('iframe')) {
             const box = frame.getBoundingClientRect();
@@ -339,12 +360,44 @@
             const image = hit.closest('img, image') || hit.closest('svg')?.querySelector('image');
             if (!image) continue;
             const size = image.getBoundingClientRect();
-            if (size.width < 90 && size.height < 90) continue;
-            const src = image.localName === 'img' ? image.currentSrc || image.src
-                : image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
-            if (src) return new URL(src, frame.contentDocument.baseURI).href;
+            if ((size.width < 90 && size.height < 90) || fillsPage(size)) continue;
+            const src = pictureSource(image, frame.contentDocument);
+            if (src) return src;
         }
         return null;
+    }
+
+    function placeZoomButtons() {
+        els.zooms.textContent = '';
+        const view = els.stage.querySelector('.epub-container')?.getBoundingClientRect();
+        if (!view || turning) return;
+        const page = els.zooms.getBoundingClientRect();
+        els.stage.querySelectorAll('iframe').forEach(frame => {
+            const box = frame.getBoundingClientRect();
+            frame.contentDocument?.querySelectorAll('img, image').forEach(image => {
+                const size = image.getBoundingClientRect();
+                const left = box.left + size.left, top = box.top + size.top;
+                const middle = left + size.width / 2;
+                const src = pictureSource(image, frame.contentDocument);
+                if (!src || middle < view.left || middle > view.right || !fillsPage(size)) return;
+                const button = document.createElement('button');
+                button.setAttribute('aria-label', 'Zoom picture');
+                button.innerHTML = '<svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.8 12.8 18 18M6 8.5h5M8.5 6v5"/></svg>';
+                button.style.left = `${Math.min(left + size.width, view.right) - page.left - 46}px`;
+                button.style.top = `${Math.min(top + size.height, view.bottom) - page.top - 46}px`;
+                button.addEventListener('click', () => viewer.open(src));
+                els.zooms.appendChild(button);
+            });
+        });
+    }
+
+    // Pictures may still be loading when their page first shows.
+    async function zoomButtonsSoon() {
+        const mine = session;
+        await Promise.all([...els.stage.querySelectorAll('iframe')].map(frame => picturesReady(frame.contentDocument)));
+        await FRAME();
+        await FRAME();
+        if (mine === session) placeZoomButtons();
     }
 
     function tap(x, y) {
@@ -352,7 +405,9 @@
         const part = (x - box.left) / box.width;
         const open = root.querySelector('.reader-panel:not([hidden])');
         if (open) return closePanels();
-        const picture = part > 0.15 && part < 0.85 && pictureAt(x, y);
+        // The sides always turn. With two pages a picture can sit near an edge, so they are narrower.
+        const side = phone() && !twoPages() ? 0.3 : 0.15;
+        const picture = part > side && part < 1 - side && pictureAt(x, y);
         if (picture) return viewer.open(picture);
         if (!phone()) return turn(part < 0.5 ? 'prev' : 'next');
         if (part > 0.3 && part < 0.7) return bars(root.classList.contains('immersed'));
@@ -449,7 +504,7 @@
         const $ = s => root.querySelector(s);
         els = {
             title: $('.reader-title'), toc: $('.reader-toc'), stage: $('.reader-stage'), touch: $('.reader-touch'),
-            message: $('.reader-message'), track: $('.reader-track'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]'),
+            message: $('.reader-message'), zooms: $('.reader-zooms'), track: $('.reader-track'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]'),
             guide: $('.reader-guide'), ribbon: $('.reader-ribbon'), mark: $('[data-act="mark"]'), marks: $('.reader-marks'), note: $('.reader-note'),
             mini: $('.reader-mini u'), miniPercent: $('.reader-mini span')
         };
@@ -468,6 +523,12 @@
             }
         });
         window.addEventListener('pagehide', () => reading?.flush());
+        let resized;
+        window.addEventListener('resize', () => {
+            els.zooms.textContent = '';
+            clearTimeout(resized);
+            resized = setTimeout(() => { if (!root.hidden) zoomButtonsSoon(); }, 400);
+        });
 
         root.addEventListener('click', e => {
             const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;
@@ -722,6 +783,7 @@
         closePanels();
         if (turning) { if (!drag) queued = direction; return; }
         turning = direction;
+        els.zooms.textContent = '';
         try {
             const active = await beginTurn(direction);
             if (active) {
@@ -740,6 +802,7 @@
             const next = queued;
             queued = null;
             if (next) turn(next);
+            else zoomButtonsSoon();
         }
     }
 
@@ -951,6 +1014,7 @@
                 here = location;
                 showProgress(cfi);
                 showMarked();
+                zoomButtonsSoon();
                 if (moved) record.moveTo(cfi, book.locations.length() ? Math.round(book.locations.percentageFromCfi(cfi) * 100) : null);
             });
             try {
@@ -993,7 +1057,7 @@
         els?.stage.parentElement.querySelectorAll('.reader-turn').forEach(el => el.remove());
         try { book?.destroy(); } catch { /* half-opened book */ }
         book = rendition = null;
-        if (els) els.stage.innerHTML = '';
+        if (els) els.stage.innerHTML = els.zooms.innerHTML = '';
     }
 
     function hide() {
