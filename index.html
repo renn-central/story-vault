@@ -365,10 +365,15 @@
             background: rgba(7, 16, 10, 0.82);
             z-index: 200;
             overflow-y: auto;
+            overscroll-behavior: contain;
             padding: 1rem;
         }
 
         .modal.active { display: flex; align-items: center; justify-content: center; }
+
+        /* The shelves stay put while a popup is open. The gutter keeps them
+           from shifting sideways when the laptop scrollbar goes away. */
+        html:has(.modal.active) { overflow: hidden; scrollbar-gutter: stable; }
 
         .modal-content {
             background: var(--moss);
@@ -380,6 +385,7 @@
             max-height: 92vh;
             max-height: 92dvh;
             overflow-y: auto;
+            overscroll-behavior: contain;
             position: relative;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
         }
