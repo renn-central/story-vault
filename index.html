@@ -1468,14 +1468,21 @@
             filterAndRenderBooks();
         }
 
-        // Detects a "(Series Name, #N)" suffix on a title, e.g.
+        // Reads the series from the end of a title, e.g.
         // "Keys to the Demon Prison (Fablehaven, #5)" -> series "Fablehaven", number 5.
+        // Also accepts a volume holding several books ("#2-4"), a missing comma or
+        // closing bracket, and a box set titled "Series Name #1-6".
         function getSeriesInfo(title) {
-            const match = title.match(/^(.*?)\s*\(([^,]+),\s*#(\d+(?:\.\d+)?)\)\s*$/);
-            if (match) {
-                return { baseTitle: match[1].trim(), series: match[2].trim(), number: parseFloat(match[3]) };
+            const num = String.raw`#(\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?)`;
+            const tagged = title.match(new RegExp(String.raw`^(.*?)\s*\(([^()]+?),?\s*${num}\s*\)?\s*$`));
+            const boxSet = !tagged && title.match(new RegExp(String.raw`^(.+?)\s+${num}\s*$`));
+            if (!tagged && !boxSet) {
+                return { baseTitle: title.trim(), series: null, number: null, label: null };
             }
-            return { baseTitle: title.trim(), series: null, number: null };
+            const series = (tagged ? tagged[2] : boxSet[1]).trim();
+            const label = tagged ? tagged[3] : boxSet[2];
+            const baseTitle = tagged ? tagged[1].trim() || series : series;
+            return { baseTitle, series, number: parseFloat(label), label };
         }
 
         function sortBySeries(books) {
@@ -1644,7 +1651,7 @@
         function renderModalDetails(book) {
             const info = getSeriesInfo(book.title);
             if (info.series) {
-                modalSeriesEl.textContent = `${info.series} · Book ${info.number}`;
+                modalSeriesEl.textContent = `${info.series} · Book ${info.label}`;
                 modalSeriesEl.classList.remove('hidden');
             } else {
                 modalSeriesEl.classList.add('hidden');
