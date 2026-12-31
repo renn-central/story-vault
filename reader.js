@@ -27,6 +27,9 @@
     .reader-track::before { content: ''; position: absolute; left: -20px; right: -20px; bottom: 6px; height: 6px; border-radius: 3px; background: #4a2d17; }
     .reader-cat { position: absolute; bottom: 8px; left: 0; width: 40px; transform: translateX(-50%); transition: left 0.3s ease; }
     .reader-cat svg { display: block; width: 100%; }
+    .reader-track.ready { cursor: grab; touch-action: none; }
+    .reader-track.dragging { cursor: grabbing; }
+    .reader-track.dragging .reader-cat { transition: none; }
     .reader-percent { min-width: 3.2em; text-align: right; }
     @media (max-width: 639px) {
         .reader-page { width: calc(100% - 16px); margin: 8px auto; padding: 16px 14px; box-shadow: 0 0 0 4px #4a2d17; }
@@ -120,7 +123,7 @@
         const $ = s => root.querySelector(s);
         els = {
             title: $('.reader-title'), toc: $('.reader-toc'), stage: $('.reader-stage'), touch: $('.reader-touch'),
-            message: $('.reader-message'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]')
+            message: $('.reader-message'), track: $('.reader-track'), cat: $('.reader-cat'), percent: $('.reader-percent'), close: $('[data-act="close"]')
         };
 
         root.addEventListener('click', e => {
@@ -131,6 +134,7 @@
             else if (act === 'smaller') resize(-10);
             else if (act === 'bigger') resize(10);
         });
+        makeDraggable($('.reader-track'));
         els.toc.addEventListener('change', () => {
             if (els.toc.value) goToChapter(els.toc.value);
             els.toc.selectedIndex = 0;
@@ -411,11 +415,48 @@
         if (at) await rendition.display(at);
     }
 
+    function moveCat(part) {
+        els.cat.style.left = `${part * 100}%`;
+        els.percent.textContent = `${Math.round(part * 100)}%`;
+    }
+
     function showProgress(at) {
-        if (!book?.locations.length()) return;
-        const percent = Math.round(book.locations.percentageFromCfi(at) * 100);
-        els.cat.style.left = `${percent}%`;
-        els.percent.textContent = `${percent}%`;
+        // Positions are only trustworthy once the whole book has been measured.
+        if (!els.track.classList.contains('ready') || els.track.classList.contains('dragging')) return;
+        moveCat(book.locations.percentageFromCfi(at));
+    }
+
+    // Drag the cat along the bar to move through the book. The page changes on
+    // letting go, and a plain tap does nothing, so a stray touch keeps your place.
+    function makeDraggable(track) {
+        let press = null;
+        const partAt = x => {
+            const box = track.getBoundingClientRect();
+            return Math.max(0, Math.min(1, (x - box.left) / box.width));
+        };
+        track.addEventListener('pointerdown', e => {
+            if (!track.classList.contains('ready') || e.button !== 0) return;
+            track.setPointerCapture(e.pointerId);
+            press = { x: e.clientX, session };
+        });
+        track.addEventListener('pointermove', e => {
+            if (!press || press.session !== session) return;
+            if (!track.classList.contains('dragging') && Math.abs(e.clientX - press.x) < 6) return;
+            track.classList.add('dragging');
+            moveCat(partAt(e.clientX));
+        });
+        const release = (e, cancelled) => {
+            if (!press) return;
+            const stale = press.session !== session;
+            press = null;
+            if (!track.classList.contains('dragging')) return;
+            track.classList.remove('dragging');
+            if (stale) return;
+            if (cancelled || turning) return showProgress(cfi);
+            rendition.display(book.locations.cfiFromPercentage(partAt(e.clientX))).catch(err => console.error(err));
+        };
+        track.addEventListener('pointerup', e => release(e, false));
+        track.addEventListener('pointercancel', e => release(e, true));
     }
 
     async function download(id, signal) {
@@ -506,6 +547,7 @@
         els.toc.innerHTML = '<option value="">&#9776;</option>';
         els.cat.style.left = '0%';
         els.percent.textContent = '';
+        els.track.classList.remove('ready', 'dragging');
         els.message.textContent = 'Fetching your book…';
         els.message.hidden = false;
         if (root.hidden) history.pushState({ reader: true }, '');
@@ -558,7 +600,9 @@
             addChapters(toc, 0);
 
             await opened.locations.generate(1600);
-            if (mine === session && cfi) showProgress(cfi);
+            if (mine !== session) return;
+            els.track.classList.add('ready');
+            if (cfi) showProgress(cfi);
         } catch (err) {
             if (mine !== session || err.name === 'AbortError') return;
             console.error(err);
