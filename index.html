@@ -1248,6 +1248,19 @@
         document.addEventListener('visibilitychange', () => { if (!document.hidden) signOutIfIdle(); });
         setInterval(() => { if (!signingIn) signOutIfIdle(); }, 60 * 1000);
 
+        // The book list now and then never arrives, leaving the door shut until the
+        // page is refreshed. So after 12 seconds, refresh once for them (they stay
+        // signed in), and if that doesn't help either, say so.
+        // That one try is noted in the tab's history entry, which a refresh keeps.
+        function retryLoad() {
+            if (!history.state?.retried) {
+                history.replaceState({ retried: true }, '');
+                location.reload();
+                return;
+            }
+            Door.broken('Your books are taking too long. Check your connection and refresh the page.');
+        }
+
         // Firebase remembers the sign-in on this device until Sign Out or 3 idle hours.
         async function onUser(user) {
             if (!user) {
@@ -1263,6 +1276,10 @@
             noteActivity();
             const guest = VaultReading.isGuest(user);
             document.body.classList.toggle('guest', guest);
+            if (typed) Door.busy('Fetching your books…');
+            const slow = setTimeout(() => {
+                if (auth.currentUser?.uid === user.uid) retryLoad();
+            }, 12000);
             try {
                 await loadBooks();
             } catch (error) {
@@ -1274,8 +1291,11 @@
                     Door.broken('The books could not load. Check your connection and refresh the page.');
                 }
                 return;
+            } finally {
+                clearTimeout(slow);
             }
             if (auth.currentUser?.uid !== user.uid) return;
+            if (history.state?.retried) history.replaceState(null, '');
             if (guest) watchForClosing();
             else checkOwner(user);
             if (typed) Door.open();
