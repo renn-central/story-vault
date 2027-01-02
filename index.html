@@ -155,6 +155,15 @@
 
         .menu-option:hover { background: var(--wood); }
         .menu-option.active { color: #9fd67f; }
+        #guestAccessBtn { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+        #guestAccessBtn.hidden { display: none; }
+        #guestAccessBtn .switch { margin-left: auto; flex: none; width: 34px; height: 18px; border-radius: 9px; background: #6b5a45; position: relative; transition: background .2s; }
+        #guestAccessBtn .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #f6ead0; transition: transform .2s; }
+        #guestAccessBtn[aria-checked="true"] .switch { background: #5f9440; }
+        #guestAccessBtn[aria-checked="true"] .switch::after { transform: translateX(16px); }
+        #guestAccessBtn:disabled .switch { opacity: .5; }
+        /* Guests don't keep bookmarks. */
+        body.guest .reader .reader-ribbon { display: none; }
 
         /* Shelves and books */
         .main-content { max-width: 1240px; margin: 0 auto; padding: 1.25rem 44px; overflow-x: clip; }
@@ -633,6 +642,7 @@
             <div class="menu-dropdown hidden" id="menuDropdown">
                 <button class="menu-option active hidden" id="browsingModeBtn">📖 Browsing Mode</button>
                 <button class="menu-option hidden" id="editingModeBtn">✎ Editing Mode</button>
+                <button class="menu-option hidden" id="guestAccessBtn" role="switch" aria-checked="false">👥 Guest access<span class="switch"></span></button>
                 <button class="menu-option" id="signOutBtn">⎋ Sign Out</button>
             </div>
         </div>
@@ -1130,13 +1140,61 @@
             // Only the owner has two modes to switch between.
             browsingModeBtn.classList.remove('hidden');
             editingModeBtn.classList.remove('hidden');
+            watchSwitch();
         }
+
+        // Guest access is one setting in the database, settings/guest. The rules
+        // let only the owner change it, and hide the books from the guest
+        // account while it is off.
+        const guestAccessBtn = document.getElementById('guestAccessBtn');
+        const guestSetting = db.collection('settings').doc('guest');
+        const GUEST_CLOSED = 'Guest access is closed right now.';
+        let stopWatching = null;
+
+        function showGuestSwitch(open, saving = false) {
+            guestAccessBtn.setAttribute('aria-checked', String(open));
+            guestAccessBtn.disabled = saving;
+        }
+
+        // For the owner: keep the switch showing what the database has.
+        function watchSwitch() {
+            guestAccessBtn.classList.remove('hidden');
+            stopWatching = guestSetting.onSnapshot({ includeMetadataChanges: true },
+                snap => showGuestSwitch(snap.data()?.open === true, snap.metadata.hasPendingWrites),
+                error => console.warn('Could not read the guest setting', error.code));
+        }
+
+        // For a guest: leave as soon as the owner closes the door.
+        function watchForClosing() {
+            const close = () => {
+                doorMessage = GUEST_CLOSED;
+                auth.signOut();
+            };
+            stopWatching = guestSetting.onSnapshot(snap => { if (snap.data()?.open !== true) close(); }, close);
+        }
+
+        guestAccessBtn.addEventListener('click', async (e) => {
+            e.stopPropagation(); // keep the menu open, so the switch is seen to move
+            const open = guestAccessBtn.getAttribute('aria-checked') !== 'true';
+            try {
+                await guestSetting.set({ open });
+                showToast(open ? 'Guest access is on' : 'Guest access is off', 'success');
+            } catch (error) {
+                console.warn('Could not change guest access', error.code);
+                showToast('Guest access could not be changed. Check that the new rules are published.', 'error');
+            }
+        });
 
         // Forget everything that was loaded for the last person.
         function emptyLibrary() {
             closeModal();
             menuDropdown.classList.add('hidden');
             isOwner = false;
+            stopWatching?.();
+            stopWatching = null;
+            document.body.classList.remove('guest');
+            guestAccessBtn.classList.add('hidden');
+            showGuestSwitch(false);
             browsingModeBtn.classList.add('hidden');
             editingModeBtn.classList.add('hidden');
             VaultReader.close();
@@ -1203,12 +1261,14 @@
             signingIn = false;
             if (!typed && signOutIfIdle()) return;
             noteActivity();
+            const guest = VaultReading.isGuest(user);
+            document.body.classList.toggle('guest', guest);
             try {
                 await loadBooks();
             } catch (error) {
                 if (auth.currentUser?.uid !== user.uid) return;
                 if (error.code === 'permission-denied') {
-                    doorMessage = 'This account has not been let into the library.';
+                    doorMessage = guest ? GUEST_CLOSED : 'This account has not been let into the library.';
                     auth.signOut();
                 } else {
                     Door.broken('The books could not load. Check your connection and refresh the page.');
@@ -1216,7 +1276,8 @@
                 return;
             }
             if (auth.currentUser?.uid !== user.uid) return;
-            checkOwner(user);
+            if (guest) watchForClosing();
+            else checkOwner(user);
             if (typed) Door.open();
             else Door.skip();
         }
