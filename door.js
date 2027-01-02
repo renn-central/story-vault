@@ -111,6 +111,7 @@ window.Door = {
     // Closed, with the sign-in box showing.
     ask(message = '') {
         const wasUp = !gate.hidden && gate.className === '';
+        msg.classList.remove('note');
         if (!wasUp) { reset(''); form.reset(); }
         button.disabled = false;
         msg.textContent = message;
@@ -120,9 +121,11 @@ window.Door = {
             form.classList.add('shake');
         }
     },
-    busy() {
+    // note says what is being waited for, and is not styled as an error.
+    busy(note = '') {
         button.disabled = true;
-        msg.textContent = '';
+        msg.classList.toggle('note', Boolean(note));
+        msg.textContent = note;
     },
     // Swings open and walks in.
     open() {
