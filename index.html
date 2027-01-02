@@ -535,8 +535,7 @@
             .modal-rating { justify-content: flex-start; }
         }
 
-        /* Genres, and My Shelf */
-        .modal-genres { font-size: 0.95rem; color: var(--ink-soft); margin-bottom: 0.7rem; }
+        /* My Shelf */
         .shelf-box { text-align: left; border: 1px solid #c9ab6d; border-radius: 8px; padding: 0.8rem; margin-bottom: 1rem; }
         .shelf-box h3 { font-size: 1.15rem; margin-bottom: 0.5rem; }
         .shelf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
@@ -547,10 +546,6 @@
         .shelf-box input[type="date"], .shelf-box textarea { font: inherit; font-size: 1rem; color: var(--ink); background: #fffaf0; border: 1px solid #c9ab6d; border-radius: 4px; padding: 0.25rem 0.4rem; }
         .shelf-box textarea { width: 100%; min-height: 4.5rem; resize: vertical; margin-top: 0.2rem; }
         .shelf-link { background: none; border: none; color: #7a4a0c; font: inherit; font-size: 0.9rem; text-decoration: underline; cursor: pointer; padding: 0; }
-        .genre-picks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-        .genre-picks label { display: inline-flex; align-items: center; gap: 5px; margin: 0; font-weight: 400; }
-        .genre-picks input { width: auto; }
-        .genre-note { font-size: 0.9rem; font-style: italic; margin: 0.4rem 0 0; }
         .shelf-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 1rem 8px 0; }
         .shelf-count { width: 100%; text-align: center; color: var(--cream); font-size: 1.1rem; }
         body.shelf .toolbar .filter-group { display: none; }
@@ -650,16 +645,6 @@
                         <option value="rating">Top rated</option>
                     </select>
                 </span>
-                <span class="sort-wrap">
-                    <select class="sort-select" id="genreSelect" aria-label="Filter by genre"><option value="">Genre: All</option></select>
-                </span>
-                <span class="sort-wrap">
-                    <select class="sort-select" id="seriesSelect" aria-label="Filter by series">
-                        <option value="">Series: All</option>
-                        <option value="series">In a series</option>
-                        <option value="standalone">Standalone</option>
-                    </select>
-                </span>
                 <button class="filter-btn hidden" id="toggleCsvBtn">Upload CSV</button>
                 <button class="filter-btn hidden" id="toggleAddBookBtn">+ Add New Book</button>
                 <button class="filter-btn hidden" id="exportExcelBtn">⬇ Export to Excel</button>
@@ -722,11 +707,6 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Genre</label>
-                    <div class="genre-picks" id="bookGenres"></div>
-                    <p class="genre-note" id="bookGenreNote" role="status">Fills in from Open Library once the title and author are typed.</p>
-                </div>
-                <div class="form-group">
                     <label>Google Drive Link</label>
                     <input type="url" id="bookDriveLink" placeholder="https://drive.google.com/file/d/...">
                 </div>
@@ -773,7 +753,6 @@
                         <h2 id="modalTitle"></h2>
                         <div class="modal-author" id="modalAuthor"></div>
                         <div class="modal-rating" id="modalRating"></div>
-                        <div class="modal-genres" id="modalGenres"></div>
                         <div class="shelf-box hidden" id="shelfBox"></div>
                         <div class="modal-synopsis" id="modalSynopsis"></div>
                         <div class="modal-actions">
@@ -817,11 +796,6 @@
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Genre</label>
-                            <div class="genre-picks" id="editGenres"></div>
-                            <p class="genre-note"><button type="button" class="shelf-link" id="editGenreLookup">Look up on Open Library</button> <span id="editGenreNote" role="status"></span></p>
-                        </div>
-                        <div class="form-group">
                             <label>Google Drive Link</label>
                             <input type="url" id="editDriveLink" placeholder="https://drive.google.com/file/d/...">
                         </div>
@@ -835,7 +809,6 @@
 
     <script src="scenery.js"></script>
     <script src="reading.js"></script>
-    <script src="genres.js"></script>
     <script src="shelf.js"></script>
     <script src="reader.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app-compat.js"></script>
@@ -1107,8 +1080,6 @@
         // actually protects the library is the Firestore security rules: they
         // say who may read the book list, and let just the owner write.
         const signOutBtn = document.getElementById('signOutBtn');
-        const genreSelect = document.getElementById('genreSelect');
-        const seriesSelect = document.getElementById('seriesSelect');
         const myShelfBtn = document.getElementById('myShelfBtn');
         const shelfBar = document.getElementById('shelfBar');
         const shelfBox = document.getElementById('shelfBox');
@@ -1248,7 +1219,6 @@
             VaultShelf.clear();
             myShelfBtn.classList.add('hidden');
             showShelf(null);
-            genreSelect.value = seriesSelect.value = '';
             shelfBox.classList.add('hidden');
             shelfBox.innerHTML = '';
             guestAccessBtn.classList.add('hidden');
@@ -1419,7 +1389,6 @@
                     'Book Title': book.title || '',
                     'Author': book.author || '',
                     'Rating': book.rating ?? '',
-                    'Genres': VaultGenres.forBook(book).join(', '),
                     'Synopsis': book.synopsis || '',
                     'Book Link': book.driveLink || ''
                 }));
@@ -1429,7 +1398,6 @@
                     { wch: 32 }, // Book Title
                     { wch: 22 }, // Author
                     { wch: 8 },  // Rating
-                    { wch: 30 }, // Genres
                     { wch: 60 }, // Synopsis
                     { wch: 40 }  // Book Link
                 ];
@@ -1466,11 +1434,6 @@
             document.getElementById('countAll').textContent = allBooks.length;
             document.getElementById('countWLW').textContent = allBooks.filter(b => b.category === 'WLW').length;
             document.getElementById('countNotWLW').textContent = allBooks.filter(b => b.category === 'Not WLW').length;
-            const chosen = genreSelect.value;
-            const count = genre => allBooks.filter(b => hasGenre(b, genre)).length;
-            genreSelect.replaceChildren(new Option('Genre: All', ''),
-                ...[...VaultGenres.LIST, 'Unlisted'].filter(count).map(g => new Option(`${g} · ${count(g)}`, g)));
-            genreSelect.value = [...genreSelect.options].some(o => o.value === chosen) ? chosen : '';
         }
 
         function debounce(func, delay) {
@@ -1584,7 +1547,6 @@
                 rating: parseFloat(document.getElementById('bookRating').value) || 0,
                 category: document.getElementById('bookCategory').value,
                 driveLink: document.getElementById('bookDriveLink').value.trim(),
-                genres: readGenres(bookGenres),
                 createdAt: new Date()
             };
             const coverFile = document.getElementById('bookCoverFile').files[0];
@@ -1606,7 +1568,6 @@
                 allBooks.push({ id: bookRef.id, ...bookData });
                 showToast('Book added successfully!', 'success');
                 addBookForm.reset();
-                resetAddGenres();
                 addBookPanel.classList.add('hidden');
                 refreshLibrary();
             } catch (error) {
@@ -1705,10 +1666,7 @@
                                      book.author.toLowerCase().includes(searchTerm);
                 if (shelfView) return matchesSearch && VaultShelf.get(book.id).status === shelfView;
                 const matchesFilter = activeFilter === 'all' || book.category === activeFilter;
-                const matchesGenre = !genreSelect.value || hasGenre(book, genreSelect.value);
-                const inSeries = getSeriesInfo(book.title).series !== null;
-                const matchesSeries = !seriesSelect.value || inSeries === (seriesSelect.value === 'series');
-                return matchesSearch && matchesFilter && matchesGenre && matchesSeries;
+                return matchesSearch && matchesFilter;
             });
 
             filteredBooks = sortBooks(filteredBooks);
@@ -1850,7 +1808,6 @@
             modalRatingEl.innerHTML = getStarsHTML(book.rating);
             modalSynopsisEl.innerHTML = formatSynopsisHTML(book.synopsis);
             downloadBtn.disabled = !book.driveLink;
-            modalGenresEl.textContent = VaultGenres.forBook(book).join(' · ');
             renderShelfBox();
             updateReadButton(book);
         }
@@ -1989,8 +1946,6 @@
             document.getElementById('editRating').value = selectedBook.rating ?? '';
             document.getElementById('editCategory').value = selectedBook.category || 'WLW';
             document.getElementById('editDriveLink').value = selectedBook.driveLink || '';
-            showGenres(editGenres, VaultGenres.forBook(selectedBook));
-            editGenreNote.textContent = '';
 
             editingActionsButtons.classList.add('hidden');
             editDetailsForm.classList.remove('hidden');
@@ -2019,7 +1974,7 @@
 
             try {
                 saveDetailsBtn.disabled = true;
-                const updates = { title, author, synopsis, rating, category, driveLink, genres: readGenres(editGenres) };
+                const updates = { title, author, synopsis, rating, category, driveLink };
                 await db.collection('books').doc(selectedBook.id).update(updates);
 
                 const updated = { ...selectedBook, ...updates };
@@ -2109,64 +2064,6 @@
                 toast.remove();
             }, 3000);
         }
-
-        // ---- Genre and series filters, genre ticks in the forms ----
-        const modalGenresEl = document.getElementById('modalGenres');
-        const bookGenres = document.getElementById('bookGenres');
-        const bookGenreNote = document.getElementById('bookGenreNote');
-        const editGenres = document.getElementById('editGenres');
-        const editGenreNote = document.getElementById('editGenreNote');
-
-        function hasGenre(book, genre) {
-            const genres = VaultGenres.forBook(book);
-            return genre === 'Unlisted' ? !genres.length : genres.includes(genre);
-        }
-
-        for (const box of [bookGenres, editGenres]) {
-            box.innerHTML = VaultGenres.LIST.map(g => `<label><input type="checkbox" value="${escapeHtml(g)}">${escapeHtml(g)}</label>`).join('');
-        }
-        const showGenres = (box, genres) => box.querySelectorAll('input').forEach(i => { i.checked = genres.includes(i.value); });
-        const readGenres = box => [...box.querySelectorAll('input:checked')].map(i => i.value);
-
-        // Ticks what Open Library lists, unless the title or author has moved
-        // on, or (stillWanted) someone has started ticking by hand.
-        async function lookUpGenres(titleInput, authorInput, box, note, stillWanted = () => true) {
-            const title = titleInput.value.trim(), author = authorInput.value.trim();
-            if (!title || !author) return;
-            const unchanged = () => titleInput.value.trim() === title && authorInput.value.trim() === author && stillWanted();
-            note.textContent = 'Looking up the genre…';
-            try {
-                const genres = await VaultGenres.lookUp(title, author);
-                if (!unchanged()) return;
-                if (genres.length) showGenres(box, genres);
-                note.textContent = genres.length
-                    ? 'Filled in from Open Library. Please check it.'
-                    : 'Open Library lists no genre for this one. Tick your own, or leave it unlisted.';
-            } catch (error) {
-                if (unchanged()) note.textContent = 'Open Library could not be reached. Tick your own, or leave it unlisted.';
-            }
-        }
-
-        let pickedByHand = false;
-        bookGenres.addEventListener('change', () => { pickedByHand = true; });
-        function resetAddGenres() {
-            pickedByHand = false;
-            showGenres(bookGenres, []);
-            bookGenreNote.textContent = 'Fills in from Open Library once the title and author are typed.';
-        }
-        for (const id of ['bookTitle', 'bookAuthor']) {
-            document.getElementById(id).addEventListener('change', () => {
-                if (pickedByHand) return;
-                showGenres(bookGenres, []);
-                lookUpGenres(document.getElementById('bookTitle'), document.getElementById('bookAuthor'),
-                    bookGenres, bookGenreNote, () => !pickedByHand);
-            });
-        }
-        document.getElementById('editGenreLookup').addEventListener('click', () =>
-            lookUpGenres(document.getElementById('editTitle'), document.getElementById('editAuthor'), editGenres, editGenreNote));
-
-        genreSelect.addEventListener('change', () => filterAndRenderBooks());
-        seriesSelect.addEventListener('change', () => filterAndRenderBooks());
 
         // ---- My Shelf ----
         function showShelf(view) {
