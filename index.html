@@ -627,9 +627,7 @@
                 <span class="sort-wrap">
                     <select class="sort-select" id="sortSelect" aria-label="Sort books">
                         <option value="title">Sort: A–Z</option>
-                        <option value="recent">Newest</option>
                         <option value="rating">Top rated</option>
-                        <option value="author">Author</option>
                     </select>
                 </span>
                 <button class="filter-btn hidden" id="toggleCsvBtn">Upload CSV</button>
@@ -1620,12 +1618,8 @@
         function sortBooks(books) {
             const choice = document.getElementById('sortSelect').value;
             const sorted = sortBySeries(books);
-            const added = b => b.createdAt?.toMillis?.() ?? (+new Date(b.createdAt ?? 0) || 0);
-            const surname = b => b.author.split(/[,\n]/)[0].trim().split(/\s+/).pop().toLowerCase();
             const compare = {
-                recent: (a, b) => added(b) - added(a),
-                rating: (a, b) => (b.rating || 0) - (a.rating || 0),
-                author: (a, b) => surname(a).localeCompare(surname(b))
+                rating: (a, b) => (b.rating || 0) - (a.rating || 0)
             }[choice];
             return compare ? sorted.sort(compare) : sorted;
         }
