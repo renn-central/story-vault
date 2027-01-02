@@ -171,7 +171,7 @@
     let root, els, book, rendition, reading, cfi, here, toc = [], session = 0, abort, returnFocus;
     // Your place is only saved once you have moved, so merely opening a book on
     // one device never overrides where you got to on another.
-    let moved = false, hideTimer, viewer;
+    let moved = false, peeking = false, hideTimer, viewer;
 
     const load = key => { try { return localStorage.getItem(key); } catch { return null; } };
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
@@ -518,7 +518,7 @@
             if (root.hidden || !reading) return;
             if (document.hidden) return reading.flush();
             const current = reading;
-            if (await current.pull() && current === reading && rendition && current.place.cfi) {
+            if (await current.pull() && !peeking && current === reading && rendition && current.place.cfi) {
                 moved = false;
                 rendition.display(current.place.cfi).catch(err => console.error(err));
             }
@@ -993,12 +993,17 @@
     }
 
     // source is a Drive file id, or the bytes of an .epub file.
-    async function open(source, title, id = source, resume) {
+    // options: peek saves nothing, fromStart ignores the saved place, and onEnd
+    // is called once the reader turns to the last page.
+    async function open(source, title, id = source, resume, options = {}) {
         if (!root) build();
         dispose();
         const mine = ++session;
         abort = new AbortController();
         const record = reading = VaultReading.open(id);
+        let ended = false;
+        peeking = Boolean(options.peek);
+        els.mark.hidden = peeking;
         const pulled = record.pull();
         cfi = here = null;
         toc = [];
@@ -1029,7 +1034,7 @@
             let data = typeof source === 'string' ? await download(source, abort.signal) : source;
             if (mine !== session) return;
             const original = data;
-            reopen = () => { const at = cfi; open(original, title, id, at); };
+            reopen = () => { const at = cfi; open(original, title, id, at, { ...options, fromStart: false }); };
             els.message.textContent = 'Opening…';
             data = await repair(data).catch(() => data); // if this fails, open the book as it is
             if (mine !== session) return;
@@ -1039,7 +1044,7 @@
             await opened.open(data, 'binary');
             await pulled;
             if (mine !== session) return;
-            cfi = resume || record.place?.cfi;
+            cfi = resume || (options.fromStart ? undefined : record.place?.cfi);
             rendition = opened.renderTo(els.stage, { width: '100%', height: '100%', spread: 'auto', minSpreadWidth: spreadWidth() });
             rendition.themes.default({
                 // Many books are set like print, with indents and no gap between paragraphs.
@@ -1054,7 +1059,12 @@
                 showProgress(cfi);
                 showMarked();
                 zoomButtonsSoon();
-                if (moved) record.moveTo(cfi, book.locations.length() ? Math.round(book.locations.percentageFromCfi(cfi) * 100) : null);
+                if (!moved || options.peek) return;
+                record.moveTo(cfi, book.locations.length() ? Math.round(book.locations.percentageFromCfi(cfi) * 100) : null);
+                if (location.atEnd && !ended) {
+                    ended = true;
+                    options.onEnd?.();
+                }
             });
             try {
                 await rendition.display(cfi || undefined);
@@ -1062,6 +1072,8 @@
                 await rendition.display(); // the saved spot no longer exists in this file
             }
             if (mine !== session) return;
+            // Reading again: the old place, at the end, is replaced by page one.
+            if (options.fromStart && !options.peek && !resume && here) record.moveTo(here.start.cfi, 0);
             els.message.hidden = true;
             if (phone() && !load('storyvault.noGuide')) showGuide();
             else hideSoon();

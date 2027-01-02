@@ -450,7 +450,7 @@
         .nav-btn:disabled { opacity: 0.35; cursor: default; }
         .modal-counter { min-width: 64px; text-align: center; color: var(--ink-soft); }
 
-        .modal-layout { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+        .modal-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 
         .modal-cover {
             position: relative;
@@ -537,15 +537,44 @@
 
         /* My Shelf */
         .shelf-box { text-align: left; border: 1px solid #c9ab6d; border-radius: 8px; padding: 0.8rem; margin-bottom: 1rem; }
-        .shelf-box h3 { font-size: 1.15rem; margin-bottom: 0.5rem; }
-        .shelf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-        .shelf-row .btn { flex: 0 1 auto; min-width: 0; padding: 0.4rem 0.9rem; font-size: 0.95rem; }
-        .shelf-stars button { background: none; border: none; cursor: pointer; font-size: 1.7rem; line-height: 1; padding: 0 2px; color: #d3bd8c; }
+        .shelf-box h3 { font-size: 1.15rem; margin-bottom: 0.4rem; }
+        .shelf-box dt { font-size: 0.85rem; color: var(--ink-soft); }
+        .shelf-box dd { margin: 0 0 0.5rem; white-space: pre-line; overflow-wrap: anywhere; }
+        .shelf-link { background: none; border: none; color: #7a4a0c; font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; padding: 0; }
+
+        /* The cover with, under it, the shelf button and your stars */
+        .modal-side { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
+        .shelf-control { position: relative; width: min(100%, 250px); }
+        .shelf-split { display: flex; }
+        .shelf-split .btn { min-width: 0; padding: 0.5rem 0.6rem; }
+        .shelf-split .btn:first-child { border-radius: 5px 0 0 5px; }
+        .shelf-split .btn:last-child { flex: 0 0 2.6rem; border-radius: 0 5px 5px 0; border-left-width: 0; }
+        .shelf-menu { margin-top: 4px; background: var(--parchment); border: 1px solid #a8853a; border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35); overflow: hidden; }
+        .shelf-menu button { display: block; width: 100%; text-align: left; background: none; border: none; font: inherit; color: var(--ink); padding: 0.55rem 0.8rem; cursor: pointer; }
+        .shelf-menu button:hover, .shelf-menu button:focus-visible { background: #ecd9ad; }
+        .shelf-menu [aria-checked="true"]::after { content: ' ✓'; }
+        .shelf-menu .shelf-remove { border-top: 1px solid #d8bf8d; color: #8b3a3a; }
+        .my-stars { color: #a96f14; font-size: 1.3rem; letter-spacing: 2px; text-align: center; }
+        .my-stars small { display: block; font-size: 0.8rem; letter-spacing: 0; color: var(--ink-soft); }
+
+        /* Shelf pop-ups; they also open over the reader */
+        .shelf-dialog { width: min(420px, calc(100% - 24px)); max-height: 90vh; max-height: 90dvh; overflow-y: auto; margin: auto; padding: 1.2rem; background: var(--parchment); color: var(--ink); border: 6px solid var(--wood); border-radius: 10px; font-family: 'Crimson Text', serif; font-size: 1.05rem; }
+        .shelf-dialog::backdrop { background: rgba(8, 14, 10, 0.65); }
+        .shelf-dialog h3 { margin: 0 1.8rem 0.8rem 0; font-size: 1.25rem; line-height: 1.25; }
+        .shelf-dialog p { margin-bottom: 0.6rem; }
+        .shelf-x { position: absolute; top: 0.5rem; right: 0.6rem; background: none; border: none; color: inherit; font-size: 1.6rem; cursor: pointer; }
+        .shelf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
+        .shelf-field { display: block; margin-bottom: 0.8rem; min-width: 0; }
+        .shelf-field label, .shelf-wide { display: flex; flex-direction: column; }
+        .shelf-dialog input[type="date"], .shelf-dialog textarea { width: 100%; min-width: 0; font: inherit; color: var(--ink); background: #fffaf0; border: 1px solid #c9ab6d; border-radius: 4px; padding: 0.3rem 0.4rem; }
+        .shelf-dialog textarea { min-height: 5rem; resize: vertical; }
+        .shelf-read { border: 1px solid #d8bf8d; border-radius: 6px; padding: 0.6rem; margin-bottom: 0.7rem; min-width: 0; }
+        .shelf-stars button { background: none; border: none; cursor: pointer; font-size: 2rem; line-height: 1; padding: 0 3px; color: #d3bd8c; }
         .shelf-stars button.on { color: #a96f14; }
-        .shelf-box label { display: flex; flex-direction: column; font-size: 0.85rem; color: var(--ink-soft); }
-        .shelf-box input[type="date"], .shelf-box textarea { font: inherit; font-size: 1rem; color: var(--ink); background: #fffaf0; border: 1px solid #c9ab6d; border-radius: 4px; padding: 0.25rem 0.4rem; }
-        .shelf-box textarea { width: 100%; min-height: 4.5rem; resize: vertical; margin-top: 0.2rem; }
-        .shelf-link { background: none; border: none; color: #7a4a0c; font: inherit; font-size: 0.9rem; text-decoration: underline; cursor: pointer; padding: 0; }
+        .shelf-buttons { display: flex; gap: 0.8rem; margin-top: 0.8rem; }
+        .shelf-choices > div { margin-bottom: 0.9rem; }
+        .shelf-choices .btn { width: 100%; }
+        .shelf-choices p { font-size: 0.95rem; color: var(--ink-soft); margin: 0.3rem 0 0; text-align: center; }
         .shelf-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 1rem 8px 0; }
         .shelf-count { width: 100%; text-align: center; color: var(--cream); font-size: 1.1rem; }
         body.shelf .toolbar .filter-group { display: none; }
@@ -747,7 +776,17 @@
             </div>
             <div class="modal-body" id="modalBody">
                 <div class="modal-layout">
-                    <div class="modal-cover" id="modalCover"></div>
+                    <div class="modal-side">
+                        <div class="modal-cover" id="modalCover"></div>
+                        <div class="shelf-control hidden" id="shelfControl">
+                            <div class="shelf-split">
+                                <button type="button" class="btn btn-primary" id="shelfMain" aria-haspopup="menu"></button>
+                                <button type="button" class="btn btn-primary" id="shelfArrow" aria-haspopup="menu" aria-expanded="false" aria-label="Shelf options">▾</button>
+                            </div>
+                            <div class="shelf-menu hidden" id="shelfMenu" role="menu"></div>
+                        </div>
+                        <div class="my-stars hidden" id="myStars"></div>
+                    </div>
                     <div class="modal-info">
                         <div class="modal-series hidden" id="modalSeries"></div>
                         <h2 id="modalTitle"></h2>
@@ -1083,6 +1122,11 @@
         const myShelfBtn = document.getElementById('myShelfBtn');
         const shelfBar = document.getElementById('shelfBar');
         const shelfBox = document.getElementById('shelfBox');
+        const shelfControl = document.getElementById('shelfControl');
+        const shelfMain = document.getElementById('shelfMain');
+        const shelfArrow = document.getElementById('shelfArrow');
+        const shelfMenu = document.getElementById('shelfMenu');
+        const myStars = document.getElementById('myStars');
         let shelfView = null; // which part of My Shelf is showing, or the library
         const doorForm = document.getElementById('doorForm');
         const doorName = document.getElementById('doorName');
@@ -1221,6 +1265,8 @@
             showShelf(null);
             shelfBox.classList.add('hidden');
             shelfBox.innerHTML = '';
+            shelfControl.classList.add('hidden');
+            myStars.classList.add('hidden');
             guestAccessBtn.classList.add('hidden');
             showGuestSwitch(false);
             browsingModeBtn.classList.add('hidden');
@@ -1808,7 +1854,7 @@
             modalRatingEl.innerHTML = getStarsHTML(book.rating);
             modalSynopsisEl.innerHTML = formatSynopsisHTML(book.synopsis);
             downloadBtn.disabled = !book.driveLink;
-            renderShelfBox();
+            renderShelf();
             updateReadButton(book);
         }
 
@@ -1823,8 +1869,16 @@
         }
 
         readBtn.addEventListener('click', () => {
-            const fileId = selectedBook?.driveLink && extractFileId(selectedBook.driveLink);
-            if (fileId) VaultReader.open(fileId, selectedBook.title);
+            const book = selectedBook;
+            const fileId = book?.driveLink && extractFileId(book.driveLink);
+            if (!fileId) return;
+            const read = (options = {}) => VaultReader.open(fileId, book.title, fileId, undefined, {
+                ...options,
+                onEnd: () => { if (VaultShelf.wantsFinishPrompt(book.id)) VaultShelf.askFinished(book.id); }
+            });
+            // Guests have no shelf, and a book already being read just carries on.
+            if (!VaultShelf.ready || VaultShelf.get(book.id).status === 'reading') read();
+            else VaultShelf.askToRead(book.id, read);
         });
 
         async function openBookModal(book, direction = null) {
@@ -1847,6 +1901,8 @@
             modalCover.dataset.bookId = book.id;
             modalCover.innerHTML = '<div class="skeleton"></div>';
             bookModal.classList.add('active');
+            shelfMenu.classList.add('hidden');
+            VaultShelf.refresh(book.id);
 
             const coverPromise = getCoverSrc(book.id).catch(() => null);
 
@@ -1862,7 +1918,8 @@
         }
 
         function closeModal() {
-            VaultShelf.flush();
+            VaultShelf.closePopup();
+            shelfMenu.classList.add('hidden');
             bookModal.classList.remove('active');
             selectedBook = null;
             updateCoverFile.value = '';
@@ -2070,6 +2127,7 @@
             if (view === shelfView) return;
             shelfView = view;
             document.body.classList.toggle('shelf', Boolean(view));
+            if (view) VaultShelf.refresh();
             shelfBar.classList.toggle('hidden', !view);
             renderShelfBar();
             filterAndRenderBooks();
@@ -2095,6 +2153,7 @@
             menuDropdown.classList.add('hidden');
             if (currentMode === 'editing') switchMode('browsing');
             showShelf('reading');
+            VaultShelf.refresh();
             window.scrollTo({ top: document.getElementById('hero').offsetHeight });
         });
 
@@ -2108,54 +2167,64 @@
             }
             if (auth.currentUser?.uid !== user.uid) return;
             myShelfBtn.classList.remove('hidden');
-            renderShelfBox();
+            renderShelf();
         }
 
-        function renderShelfBox() {
+        // The button and stars under the cover, and on My Shelf the details too.
+        function renderShelf() {
             const book = selectedBook;
-            shelfBox.classList.toggle('hidden', !book || !VaultShelf.ready);
-            if (!book || !VaultShelf.ready) return;
-            const entry = VaultShelf.get(book.id);
-            const button = (action, label, main) => `<button type="button" class="btn ${main ? 'btn-primary' : 'btn-secondary'}" data-shelf="${action}">${label}</button>`;
-            const actions = {
-                reading: [button('finish', 'Mark as finished', true), button('drop', 'Did not finish')],
-                want: [button('start', 'Start reading', true)],
-                finished: [button('start', 'Read again', true)],
-                dnf: [button('start', 'Start again', true)]
-            }[entry.status] || [button('start', 'Start reading', true), button('want', 'Want to read')];
-            const date = (i, which, label, value) => `<label>${label}<input type="date" data-index="${i}" data-which="${which}" value="${escapeHtml(value || '')}"></label>`;
-            shelfBox.innerHTML = `
-                <h3>My Shelf${entry.status ? ` · ${VaultShelf.STATUSES[entry.status]}` : ''}</h3>
-                <div class="shelf-row">${actions.join('')}${entry.status ? '<button type="button" class="shelf-link" data-shelf="remove">Take off my shelf</button>' : ''}</div>
-                ${entry.reads.map((r, i) => `<div class="shelf-row">
-                    ${date(i, 'start', 'Started', r.start)}${r.end || entry.status !== 'reading' ? date(i, 'end', r.dnf ? 'Stopped' : 'Finished', r.end) : ''}
-                    <button type="button" class="shelf-link" data-shelf="removeRead" data-index="${i}">Remove</button>
-                </div>`).join('')}
-                <div class="shelf-row"><button type="button" class="shelf-link" data-shelf="addRead">Add dates from an earlier read</button></div>
-                <div class="shelf-row shelf-stars" role="group" aria-label="My stars">
-                    ${[1, 2, 3, 4, 5].map(n => `<button type="button" data-shelf="rate" data-stars="${n}" class="${n <= entry.stars ? 'on' : ''}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n === entry.stars}">★</button>`).join('')}
-                </div>
-                <label>What I like about it<textarea id="shelfNote" maxlength="2000">${escapeHtml(entry.note)}</textarea></label>`;
+            const ready = Boolean(book) && VaultShelf.ready;
+            const entry = ready ? VaultShelf.get(book.id) : null;
+            shelfControl.classList.toggle('hidden', !ready);
+            myStars.classList.toggle('hidden', !entry?.stars);
+            shelfBox.classList.toggle('hidden', !shelfView || !entry?.status);
+            readBtn.textContent = entry?.status === 'reading' ? '📖 Continue Reading' : '📖 Read';
+            if (!ready) return;
+
+            shelfMain.textContent = entry.status ? VaultShelf.STATUSES[entry.status] : 'Add to Shelf';
+            shelfMenu.innerHTML = Object.entries(VaultShelf.STATUSES).map(([status, name]) =>
+                `<button type="button" role="menuitemradio" aria-checked="${status === entry.status}" data-status="${status}">${name}</button>`).join('')
+                + (entry.status ? '<button type="button" role="menuitem" class="shelf-remove" data-status="remove">Remove from shelf</button>' : '');
+            myStars.innerHTML = `<small>My rating</small>${'★'.repeat(entry.stars)}${'☆'.repeat(5 - entry.stars)}`;
+
+            // Only what has been filled in is shown.
+            const day = d => new Date(`${d}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+            const details = entry.reads.flatMap(r => {
+                const dates = [r.start && `Started ${day(r.start)}`, r.end && `${r.dnf ? 'Stopped' : 'Finished'} ${day(r.end)}`].filter(Boolean).join(' · ');
+                return [dates && ['Dates', dates], r.dnf && r.reason && ['Why I didn’t finish', r.reason]].filter(Boolean);
+            });
+            if (entry.note) details.push(['My review', entry.note]);
+            shelfBox.innerHTML = !entry.status ? '' : `<h3>${VaultShelf.STATUSES[entry.status]}</h3>
+                ${details.length ? `<dl>${details.map(([name, text]) => `<dt>${name}</dt><dd>${escapeHtml(text)}</dd>`).join('')}</dl>` : ''}
+                ${entry.status === 'reading' ? '<p><button type="button" class="btn btn-primary" data-shelf="finish">Mark as finished</button></p>' : ''}
+                <button type="button" class="shelf-link" data-shelf="edit">Edit</button>`;
         }
 
+        const toggleShelfMenu = (open) => {
+            shelfMenu.classList.toggle('hidden', !open);
+            shelfArrow.setAttribute('aria-expanded', String(open));
+        };
+        for (const opener of [shelfMain, shelfArrow]) {
+            opener.addEventListener('click', () => toggleShelfMenu(shelfMenu.classList.contains('hidden')));
+        }
+        document.addEventListener('click', (e) => { if (!e.target.closest('.shelf-control')) toggleShelfMenu(false); });
+
+        shelfMenu.addEventListener('click', (e) => {
+            const status = e.target.closest('[data-status]')?.dataset.status;
+            if (!status || !selectedBook) return;
+            toggleShelfMenu(false);
+            if (status === 'remove') VaultShelf.confirmRemove(selectedBook.id, selectedBook.title);
+            else VaultShelf.choose(status, selectedBook.id, selectedBook.title);
+        });
         shelfBox.addEventListener('click', (e) => {
-            const target = e.target.closest('[data-shelf]');
-            if (!target || !selectedBook) return;
-            const action = target.dataset.shelf;
-            const extra = action === 'rate' ? Number(target.dataset.stars) : Number(target.dataset.index);
-            VaultShelf[action](selectedBook.id, extra);
-        });
-        shelfBox.addEventListener('change', (e) => {
-            const { index, which } = e.target.dataset;
-            if (which && selectedBook) VaultShelf.setDate(selectedBook.id, Number(index), which, e.target.value);
-        });
-        shelfBox.addEventListener('input', (e) => {
-            if (e.target.id === 'shelfNote' && selectedBook) VaultShelf.note(selectedBook.id, e.target.value);
+            const action = e.target.closest('[data-shelf]')?.dataset.shelf;
+            if (!action || !selectedBook) return;
+            if (action === 'finish') VaultShelf.choose('finished', selectedBook.id, selectedBook.title);
+            else VaultShelf.editDetails(selectedBook.id, selectedBook.title);
         });
 
-        VaultShelf.listen((id, typing) => {
-            if (typing) return; // redrawing would move the cursor out of the note
-            if (selectedBook?.id === id) renderShelfBox();
+        VaultShelf.listen(() => {
+            if (selectedBook) renderShelf();
             if (!shelfView) return;
             renderShelfBar();
             filterAndRenderBooks();
