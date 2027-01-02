@@ -6,10 +6,14 @@
     const save = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private window */ } };
     const within = (ms, promise) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), ms))]);
 
+    // Friends share this one account while guest access is on. It reads like any
+    // other, but nothing about its reading is kept in the database.
+    const isGuest = user => user?.email === 'guest@storyvault.example.com';
+
     function open(id) {
         const user = window.firebase?.apps?.length ? firebase.auth().currentUser : null;
         const key = `storyvault.reading.${user?.uid || 'device'}.${id}`;
-        const doc = user ? firebase.firestore().collection('reading').doc(user.uid).collection('books').doc(id) : null;
+        const doc = user && !isGuest(user) ? firebase.firestore().collection('reading').doc(user.uid).collection('books').doc(id) : null;
         let state;
         try { state = JSON.parse(load(key)); } catch { /* damaged copy */ }
         state ||= { place: null, marks: {} };
@@ -100,5 +104,5 @@
         };
     }
 
-    window.VaultReading = { open };
+    window.VaultReading = { open, isGuest };
 })();
