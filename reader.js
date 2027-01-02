@@ -331,7 +331,8 @@
 
     function goTo(target) {
         moved = true;
-        rendition?.display(target).catch(err => console.error(err));
+        const view = rendition;
+        if (view) within(view.display(target)).catch(err => recover(view, err));
     }
 
     function pictureSource(image, doc) {
@@ -554,11 +555,14 @@
         // The book's own frame runs no scripts, so taps and swipes are caught on a layer above it.
         let press = null;
         els.touch.addEventListener('pointerdown', e => {
+            if (e.button > 0) return;
+            press?.drag?.end(false);
             els.touch.setPointerCapture(e.pointerId);
             press = { x: e.clientX, drag: null };
         });
         els.touch.addEventListener('pointermove', e => {
             if (!press) return;
+            if (e.pointerType === 'mouse' && !e.buttons) return release(e, true);
             const dx = e.clientX - press.x;
             if (!press.drag) {
                 if (Math.abs(dx) < 12 || turning) return;
@@ -578,6 +582,9 @@
         };
         els.touch.addEventListener('pointerup', e => release(e, false));
         els.touch.addEventListener('pointercancel', e => release(e, true));
+        els.touch.addEventListener('lostpointercapture', e => release(e, true));
+        els.touch.addEventListener('contextmenu', e => { e.preventDefault(); if (press?.drag) release(e, true); });
+        window.addEventListener('blur', e => { if (press?.drag) release(e, true); });
 
         // Capture phase, so the book popup underneath doesn't also react to these keys.
         window.addEventListener('keydown', e => {
@@ -662,6 +669,29 @@
 
     // One turn: the old pages lie on top of the new ones and are folded away.
     let turning = null, queued = null; // one tap made mid-turn is kept
+    // The drag being followed, the number of the latest turn, and how to reopen this book.
+    let dragging = null, turnNo = 0, reopen;
+
+    // Gives up on a step that never finishes. Time in a hidden tab doesn't count.
+    function within(promise, ms = 8000) {
+        return new Promise((resolve, reject) => {
+            let waited = 0;
+            const timer = setInterval(() => {
+                if (document.hidden || (waited += 250) < ms) return;
+                clearInterval(timer);
+                reject(new Error('stalled'));
+            }, 250);
+            promise.then(resolve, reject).finally(() => clearInterval(timer));
+        });
+    }
+
+    // epub.js can stop answering altogether; only a fresh copy of the book cures
+    // that, so open it again where you were.
+    function recover(view, err) {
+        if (err.message !== 'stalled') return console.error(err);
+        console.warn('The reader stopped responding; reopening the book');
+        if (view === rendition) reopen?.();
+    }
 
     // Lets a copy load and paint while all but invisible, so no blank page shows.
     async function reveal(element, copy) {
@@ -783,22 +813,27 @@
         closePanels();
         if (turning) { if (!drag) queued = direction; return; }
         turning = direction;
+        const mine = ++turnNo;
+        const view = rendition;
+        dragging = drag;
         els.zooms.textContent = '';
         try {
-            const active = await beginTurn(direction);
+            const active = await within(beginTurn(direction));
             if (active) {
+                let keep = true;
                 if (drag) {
                     drag.follow(at => draw(active, at));
-                    await finishTurn(active, await drag.done);
-                } else {
-                    await finishTurn(active, true);
+                    keep = await drag.done; // as long as the finger stays down
                 }
+                if (mine === turnNo) await within(finishTurn(active, keep));
             }
         } catch (err) {
-            console.error(err);
+            if (mine !== turnNo) return;
             els.stage.parentElement.querySelectorAll('.reader-turn').forEach(el => el.remove());
+            recover(view, err);
         } finally {
-            turning = null;
+            if (mine !== turnNo) return; // the book was closed or reopened meanwhile
+            turning = dragging = null;
             const next = queued;
             queued = null;
             if (next) turn(next);
@@ -830,8 +865,10 @@
         save('storyvault.textSize', textSize);
         if (!rendition) return;
         const at = cfi;
+        dragging?.end(false);
+        const view = rendition;
         applyTextSize();
-        if (at) await rendition.display(at);
+        if (at) await within(view.display(at)).catch(err => recover(view, err));
     }
 
     function moveCat(part) {
@@ -956,7 +993,7 @@
     }
 
     // source is a Drive file id, or the bytes of an .epub file.
-    async function open(source, title, id = source) {
+    async function open(source, title, id = source, resume) {
         if (!root) build();
         dispose();
         const mine = ++session;
@@ -991,6 +1028,8 @@
             if (!window.ePub) await loadScript('vendor/epub.min.js');
             let data = typeof source === 'string' ? await download(source, abort.signal) : source;
             if (mine !== session) return;
+            const original = data;
+            reopen = () => { const at = cfi; open(original, title, id, at); };
             els.message.textContent = 'Opening…';
             data = await repair(data).catch(() => data); // if this fails, open the book as it is
             if (mine !== session) return;
@@ -1000,7 +1039,7 @@
             await opened.open(data, 'binary');
             await pulled;
             if (mine !== session) return;
-            cfi = record.place?.cfi;
+            cfi = resume || record.place?.cfi;
             rendition = opened.renderTo(els.stage, { width: '100%', height: '100%', spread: 'auto', minSpreadWidth: spreadWidth() });
             rendition.themes.default({
                 // Many books are set like print, with indents and no gap between paragraphs.
@@ -1050,7 +1089,8 @@
     function dispose() {
         session++;
         abort?.abort();
-        queued = null;
+        turnNo++;
+        turning = dragging = queued = null;
         clearTimeout(hideTimer);
         reading?.flush();
         reading = here = null;
